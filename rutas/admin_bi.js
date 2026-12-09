@@ -14,7 +14,7 @@ const {
 // ==========================================
 const uploadCSV = multer({
     storage: multer.memoryStorage(),
-    limits: { fileSize: 15 * 1024 * 1024 } // Hasta 15 MB
+    limits: { fileSize: 15 * 1024 * 1024 }
 });
 
 function recibirArchivoCSV(campo) {
@@ -260,7 +260,7 @@ async function construirDatosBI({ anioFiltro, leadTimeDias, mesesCobertura }) {
 }
 
 // ==========================================
-// 3. VISTA PRINCIPAL: /admin/bi
+// 3. VISTA PRINCIPAL: /admin/bi (DISEÑO PRO)
 // ==========================================
 router.get('/admin/bi', async (req, res) => {
     try {
@@ -281,8 +281,9 @@ router.get('/admin/bi', async (req, res) => {
         const pl = datos.planLogistico;
 
         const bloqueAlerta = alerta ? `
-            <div class="mb-6 p-4 rounded-xl border-2 ${alerta.tipo === 'error' ? 'bg-red-50 border-red-300 text-red-800' : 'bg-emerald-50 border-emerald-300 text-emerald-900'} text-sm font-bold shadow-sm">
-                ${esc(alerta.texto)}
+            <div class="mb-6 px-5 py-4 rounded-2xl border ${alerta.tipo === 'error' ? 'bg-red-50 border-red-200 text-red-800' : 'bg-emerald-50 border-emerald-200 text-emerald-900'} text-sm font-semibold shadow-xs flex items-center gap-3">
+                <span class="text-lg">${alerta.tipo === 'error' ? '⚠️' : '✅'}</span>
+                <span>${esc(alerta.texto)}</span>
             </div>
         ` : '';
 
@@ -292,71 +293,71 @@ router.get('/admin/bi', async (req, res) => {
         ].join('');
 
         const filasLogistica = pl.filas.map(f => {
-            let badge = '<span class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200">🟢 ÓPTIMO</span>';
-            let rowCls = 'hover:bg-gray-50 border-b border-gray-100';
+            let badge = '<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Óptimo</span>';
+            let rowCls = 'hover:bg-slate-50/80 border-b border-slate-100';
             if (f.estado === 'critico') {
-                badge = '<span class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-red-100 text-red-700 border border-red-200">🚨 CRÍTICO</span>';
-                rowCls = 'bg-red-50/40 hover:bg-red-50 border-b border-red-100';
+                badge = '<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-red-100 text-red-700 border border-red-200">Crítico</span>';
+                rowCls = 'bg-red-50/35 hover:bg-red-50/70 border-b border-red-100';
             } else if (f.estado === 'negativo') {
-                badge = '<span class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-rose-200 text-rose-900 border border-rose-300">⚠️ NEGATIVO</span>';
-                rowCls = 'bg-rose-50/60 hover:bg-rose-50 border-b border-rose-100';
+                badge = '<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-200 text-rose-900 border border-rose-300">Negativo</span>';
+                rowCls = 'bg-rose-50/50 hover:bg-rose-50 border-b border-rose-100';
             } else if (f.estado === 'reponer') {
-                badge = '<span class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-amber-100 text-amber-800 border border-amber-200">🟠 REPONER</span>';
-                rowCls = 'bg-amber-50/30 hover:bg-amber-50 border-b border-amber-100';
+                badge = '<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">Reponer</span>';
+                rowCls = 'bg-amber-50/25 hover:bg-amber-50/60 border-b border-amber-100';
             } else if (f.estado === 'sin_rotacion') {
-                badge = '<span class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-gray-100 text-gray-600 border border-gray-200">🧊 SIN ROTACIÓN</span>';
+                badge = '<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200">Sin rotación</span>';
             }
 
             const cobTxt = f.meses_cobertura === null ? 'Sin venta' : `${f.meses_cobertura.toFixed(1)} m`;
 
             return `
-            <tr class="${rowCls} fila-logistica" data-sku="${esc(f.sku.toLowerCase())}" data-nombre="${esc(f.nombre.toLowerCase())}" data-estado="${esc(f.estado)}">
-                <td class="p-3">
-                    <div class="font-extrabold text-xs text-gray-900 font-mono">${esc(f.sku)}</div>
-                    <div class="text-xs text-gray-600 truncate max-w-xs" title="${esc(f.nombre)}">${esc(f.nombre)}</div>
-                    <div class="text-[10px] text-gray-400 uppercase font-bold">${esc(f.categoria)}</div>
+            <tr class="${rowCls} fila-logistica transition" data-sku="${esc(f.sku.toLowerCase())}" data-nombre="${esc(f.nombre.toLowerCase())}" data-estado="${esc(f.estado)}">
+                <td class="px-4 py-3">
+                    <div class="font-extrabold text-xs text-slate-900 font-mono">${esc(f.sku)}</div>
+                    <div class="text-xs text-slate-600 truncate max-w-xs" title="${esc(f.nombre)}">${esc(f.nombre)}</div>
+                    <div class="text-[10px] text-slate-400 uppercase font-semibold">${esc(f.categoria)}</div>
                 </td>
-                <td class="p-3 text-center font-extrabold text-sm ${f.stock_actual <= 0 ? 'text-red-700' : 'text-gray-800'}">${f.stock_actual}</td>
-                <td class="p-3 text-center text-xs font-bold text-gray-700">${f.venta_mensual.toFixed(1)} / mes</td>
-                <td class="p-3 text-center text-xs font-extrabold ${f.meses_cobertura !== null && f.meses_cobertura < 2 ? 'text-red-700' : 'text-gray-700'}">${cobTxt}</td>
-                <td class="p-3 text-right text-xs font-bold text-gray-800">${fmtUSD(f.facturacion_2026)}</td>
-                <td class="p-3 text-center">${badge}</td>
-                <td class="p-3 text-center">
+                <td class="px-4 py-3 text-center font-extrabold text-sm ${f.stock_actual <= 0 ? 'text-red-700' : 'text-slate-800'}">${f.stock_actual}</td>
+                <td class="px-4 py-3 text-center text-xs font-semibold text-slate-700">${f.venta_mensual.toFixed(1)} / mes</td>
+                <td class="px-4 py-3 text-center text-xs font-extrabold ${f.meses_cobertura !== null && f.meses_cobertura < 2 ? 'text-red-700' : 'text-slate-700'}">${cobTxt}</td>
+                <td class="px-4 py-3 text-right text-xs font-bold text-slate-800">${fmtUSD(f.facturacion_2026)}</td>
+                <td class="px-4 py-3 text-center">${badge}</td>
+                <td class="px-4 py-3 text-center">
                     ${f.pedido_sugerido > 0
-                        ? `<span class="inline-block bg-purple-700 text-white font-extrabold text-xs px-3 py-1 rounded-md shadow-sm">${f.pedido_sugerido} uds</span>`
-                        : '<span class="text-xs text-gray-400">—</span>'}
+                        ? `<span class="inline-block bg-forestaDark text-forestaGold font-extrabold text-xs px-3 py-1 rounded-lg shadow-xs">${f.pedido_sugerido} uds</span>`
+                        : '<span class="text-xs text-slate-400">—</span>'}
                 </td>
             </tr>`;
         }).join('');
 
         const filasTopClientes = datos.topClientes.map((c, idx) => `
-            <tr class="border-b border-gray-100 hover:bg-gray-50">
-                <td class="p-3 text-xs font-extrabold text-gray-400">#${idx + 1}</td>
-                <td class="p-3 text-xs font-bold text-gray-900">${esc(c.cliente)}</td>
-                <td class="p-3 text-center text-xs text-gray-600">${c.facturas}</td>
-                <td class="p-3 text-right text-xs font-extrabold text-blue-800">${fmtUSD(c.ventas)}</td>
-                <td class="p-3 text-right text-xs font-bold text-gray-500">${c.share_pct}%</td>
+            <tr class="border-b border-slate-100 hover:bg-slate-50 transition">
+                <td class="px-4 py-3 text-xs font-extrabold text-slate-400">#${idx + 1}</td>
+                <td class="px-4 py-3 text-xs font-bold text-slate-900">${esc(c.cliente)}</td>
+                <td class="px-4 py-3 text-center text-xs text-slate-600">${c.facturas}</td>
+                <td class="px-4 py-3 text-right text-xs font-extrabold text-slate-900">${fmtUSD(c.ventas)}</td>
+                <td class="px-4 py-3 text-right text-xs font-semibold text-slate-500">${c.share_pct}%</td>
             </tr>
         `).join('');
 
         const filasDormidos = datos.clientesDormidos.length > 0 ? datos.clientesDormidos.map(c => {
             const fechaUlt = c.ultima_compra ? new Date(c.ultima_compra).toLocaleDateString('es-EC') : 'N/D';
             const btnWa = c.telefono_crm
-                ? `<a href="https://wa.me/${esc(c.telefono_crm)}?text=${encodeURIComponent(`Hola ${c.cliente}, te saludamos desde Forestadent Ecuador. Queremos saber cómo van tus casos clínicos y si necesitas reposición de brackets, arcos o tubos esta semana.`)}" target="_blank" class="bg-green-600 hover:bg-green-700 text-white text-[10px] font-extrabold px-2.5 py-1.5 rounded-md">📲 WhatsApp</a>`
-                : '<span class="text-[10px] text-gray-400">Sin tel. en CRM</span>';
+                ? `<a href="https://wa.me/${esc(c.telefono_crm)}?text=${encodeURIComponent(`Hola ${c.cliente}, te saludamos desde Forestadent Ecuador. Queremos saber cómo van tus casos clínicos y si necesitas reposición de brackets, arcos o tubos esta semana.`)}" target="_blank" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold px-3 py-1.5 rounded-lg transition">WhatsApp</a>`
+                : '<span class="text-[11px] text-slate-400">Sin tel. en CRM</span>';
             return `
-            <tr class="border-b border-gray-100 hover:bg-amber-50/40">
-                <td class="p-3">
-                    <div class="text-xs font-bold text-gray-900">${esc(c.cliente)}</div>
-                    <div class="text-[10px] text-gray-500">Última compra: ${esc(fechaUlt)}</div>
+            <tr class="border-b border-slate-100 hover:bg-amber-50/40 transition">
+                <td class="px-4 py-3">
+                    <div class="text-xs font-bold text-slate-900">${esc(c.cliente)}</div>
+                    <div class="text-[11px] text-slate-500">Última compra: ${esc(fechaUlt)}</div>
                 </td>
-                <td class="p-3 text-center">
-                    <span class="bg-amber-100 text-amber-800 font-extrabold text-[11px] px-2 py-0.5 rounded-full">${c.dias_sin_compra} días</span>
+                <td class="px-4 py-3 text-center">
+                    <span class="bg-amber-100 text-amber-800 font-bold text-[11px] px-2.5 py-0.5 rounded-full">${c.dias_sin_compra} días</span>
                 </td>
-                <td class="p-3 text-right text-xs font-extrabold text-gray-800">${fmtUSD(c.ventas)}</td>
-                <td class="p-3 text-right">${btnWa}</td>
+                <td class="px-4 py-3 text-right text-xs font-extrabold text-slate-800">${fmtUSD(c.ventas)}</td>
+                <td class="px-4 py-3 text-right">${btnWa}</td>
             </tr>`;
-        }).join('') : `<tr><td colspan="4" class="p-6 text-center text-xs text-gray-400">No se detectaron clientes con compras mayores a $500 inactivos por más de 45 días.</td></tr>`;
+        }).join('') : `<tr><td colspan="4" class="p-8 text-center text-xs text-slate-400">No se detectaron clientes con compras mayores a $500 inactivos por más de 45 días.</td></tr>`;
 
         const seriesJson = JSON.stringify(datos.series).replace(/</g, '\\u003c');
         const rangoTexto = rc.fecha_min && rc.fecha_max
@@ -379,138 +380,142 @@ router.get('/admin/bi', async (req, res) => {
                 }
             </style>
         </head>
-        <body class="bg-gray-100 min-h-screen p-4 md:p-8">
+        <body class="bg-slate-100 min-h-screen">
+            ${menuNavegacion}
+
             <div class="max-w-7xl mx-auto">
-                ${menuNavegacion}
                 ${bloqueAlerta}
 
-                <!-- ENCABEZADO Y CARGADORES QUICKBOOKS -->
-                <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6 mb-6 hide-on-print">
-                    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-gray-100">
-                        <div>
-                            <h2 class="text-xl font-extrabold uppercase tracking-tight text-forestaBlack">📈 Inteligencia Comercial & Logística Alemania (QuickBooks + IA)</h2>
-                            <p class="text-xs text-gray-500 mt-1">Rango analizado: <strong class="text-gray-800">${esc(rangoTexto)}</strong> · Registros de venta: <strong>${rc.total_registros.toLocaleString('en-US')}</strong></p>
-                        </div>
-                        <div class="flex flex-wrap gap-2">
-                            <button type="button" onclick="generarInformeIA()" id="btnInformeIA" class="bg-purple-700 hover:bg-purple-800 text-white text-xs font-extrabold uppercase tracking-wider px-5 py-2.5 rounded-lg shadow transition">
-                                🧠 Generar Informe Ejecutivo IA
-                            </button>
-                            <a href="/admin/bi/exportar-pedido?anio=${encodeURIComponent(anioFiltro)}&lead_time=${leadTimeDias}&cobertura=${mesesCobertura}" class="bg-forestaBlack hover:bg-gray-800 text-white text-xs font-extrabold uppercase tracking-wider px-5 py-2.5 rounded-lg shadow transition">
-                                ⬇️ Descargar Pedido Alemania (.CSV)
-                            </a>
-                        </div>
+                <!-- ENCABEZADO PRINCIPAL -->
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6 hide-on-print">
+                    <div>
+                        <span class="inline-block text-[10px] font-extrabold uppercase tracking-widest text-forestaGold bg-forestaDark px-3 py-1 rounded-full mb-2">Módulo Gerencial QuickBooks + IA</span>
+                        <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">Inteligencia Comercial & Pedidos Alemania</h1>
+                        <p class="text-xs text-slate-500 mt-1">Período cargado: <strong class="text-slate-700">${esc(rangoTexto)}</strong> · ${rc.total_registros.toLocaleString('en-US')} registros</p>
                     </div>
-
-                    <!-- Formularios de Carga Rápida QuickBooks -->
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-5">
-                        <form action="/admin/bi/importar-inventario" method="POST" enctype="multipart/form-data" class="bg-blue-50/60 border border-blue-200 rounded-xl p-4 flex flex-col gap-3">
-                            <div>
-                                <p class="text-xs font-extrabold text-blue-900 uppercase">1️⃣ Cargar INVENTARIO.csv (QuickBooks)</p>
-                                <p class="text-[11px] text-blue-700">Sincroniza automáticamente el stock real de todos tus SKUs en el catálogo e inventario.</p>
-                            </div>
-                            <div class="flex flex-col sm:flex-row gap-2">
-                                <input type="file" name="archivo_inventario" accept=".csv,text/csv" required class="flex-1 text-xs bg-white border border-blue-200 rounded-lg p-1.5">
-                                <button type="submit" class="bg-blue-700 hover:bg-blue-800 text-white text-xs font-extrabold px-4 py-2 rounded-lg whitespace-nowrap">⬆️ Subir Inventario</button>
-                            </div>
-                            <label class="inline-flex items-center gap-2 text-[11px] text-blue-900 font-semibold cursor-pointer">
-                                <input type="checkbox" name="marcar_ausentes_cero" value="1" checked class="rounded border-blue-300">
-                                <span>Poner en stock 0 los SKUs que no vengan en este archivo (recomendado para QuickBooks)</span>
-                            </label>
-                        </form>
-
-                        <form action="/admin/bi/importar-ventas" method="POST" enctype="multipart/form-data" class="bg-amber-50/70 border border-amber-200 rounded-xl p-4 flex flex-col gap-3">
-                            <div>
-                                <p class="text-xs font-extrabold text-amber-900 uppercase">2️⃣ Cargar VENTAS.csv (QuickBooks)</p>
-                                <p class="text-[11px] text-amber-800">Importa facturas y notas de crédito sin duplicar registros y separa automáticamente retenciones/ISD.</p>
-                            </div>
-                            <div class="flex flex-col sm:flex-row gap-2">
-                                <input type="file" name="archivo_ventas" accept=".csv,text/csv" required class="flex-1 text-xs bg-white border border-amber-200 rounded-lg p-1.5">
-                                <button type="submit" class="bg-forestaGold hover:bg-amber-600 text-white text-xs font-extrabold px-4 py-2 rounded-lg whitespace-nowrap">⬆️ Subir Ventas</button>
-                            </div>
-                            <p class="text-[11px] text-amber-800">Puedes subir actualizaciones semanales o mensuales; el sistema omite líneas ya registradas.</p>
-                        </form>
+                    <div class="flex flex-wrap gap-2.5">
+                        <button type="button" onclick="generarInformeIA()" id="btnInformeIA" class="bg-purple-700 hover:bg-purple-800 text-white text-xs font-bold px-5 py-3 rounded-xl shadow-sm transition flex items-center gap-2">
+                            <span>🧠</span><span>Generar Informe Ejecutivo IA</span>
+                        </button>
+                        <a href="/admin/bi/exportar-pedido?anio=${encodeURIComponent(anioFiltro)}&lead_time=${leadTimeDias}&cobertura=${mesesCobertura}" class="bg-forestaDark hover:bg-slate-800 text-white text-xs font-bold px-5 py-3 rounded-xl shadow-sm transition flex items-center gap-2">
+                            <span>⬇️</span><span>Exportar Pedido Alemania (.CSV)</span>
+                        </a>
                     </div>
+                </div>
+
+                <!-- CARGADORES QUICKBOOKS (PASO 1 Y PASO 2) -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6 hide-on-print">
+                    <form action="/admin/bi/importar-inventario" method="POST" enctype="multipart/form-data" class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex flex-col gap-3">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <p class="text-xs font-extrabold text-slate-900 uppercase tracking-wide">1. Actualizar Inventario (INVENTARIO.csv)</p>
+                                <p class="text-xs text-slate-500 mt-0.5">Sincroniza existencias reales desde QuickBooks en todo el sistema.</p>
+                            </div>
+                            <span class="text-xs font-bold bg-sky-50 text-sky-700 px-2.5 py-1 rounded-lg">Stock</span>
+                        </div>
+                        <div class="flex flex-col sm:flex-row gap-2">
+                            <input type="file" name="archivo_inventario" accept=".csv,text/csv" required class="flex-1 text-xs bg-slate-50 border border-slate-200 rounded-xl p-2 file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-sky-700 file:text-white">
+                            <button type="submit" class="bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold px-4 py-2.5 rounded-xl whitespace-nowrap transition">Subir CSV</button>
+                        </div>
+                        <label class="inline-flex items-center gap-2 text-[11px] text-slate-600 font-medium cursor-pointer">
+                            <input type="checkbox" name="marcar_ausentes_cero" value="1" checked class="rounded border-slate-300">
+                            <span>Marcar en stock 0 los SKUs ausentes en este archivo (recomendado)</span>
+                        </label>
+                    </form>
+
+                    <form action="/admin/bi/importar-ventas" method="POST" enctype="multipart/form-data" class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex flex-col gap-3">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <p class="text-xs font-extrabold text-slate-900 uppercase tracking-wide">2. Cargar Ventas (VENTAS.csv)</p>
+                                <p class="text-xs text-slate-500 mt-0.5">Omite duplicados automáticamente y separa retenciones e ISD.</p>
+                            </div>
+                            <span class="text-xs font-bold bg-amber-50 text-amber-800 px-2.5 py-1 rounded-lg">Ventas</span>
+                        </div>
+                        <div class="flex flex-col sm:flex-row gap-2">
+                            <input type="file" name="archivo_ventas" accept=".csv,text/csv" required class="flex-1 text-xs bg-slate-50 border border-slate-200 rounded-xl p-2 file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-forestaGold file:text-forestaDark">
+                            <button type="submit" class="bg-forestaGold hover:bg-amber-600 text-forestaDark hover:text-white text-xs font-extrabold px-4 py-2.5 rounded-xl whitespace-nowrap transition">Subir CSV</button>
+                        </div>
+                        <p class="text-[11px] text-slate-500">Puedes subir cierres semanales o mensuales cuando quieras.</p>
+                    </form>
                 </div>
 
                 <!-- CONTENEDOR DEL INFORME EJECUTIVO IA -->
-                <div id="cajaInformeIA" class="hidden bg-white rounded-xl shadow-md border-2 border-purple-200 p-6 md:p-8 mb-6">
-                    <div class="flex justify-between items-center border-b border-gray-100 pb-4 mb-5">
+                <div id="cajaInformeIA" class="hidden bg-white rounded-2xl shadow-md border-2 border-purple-200 p-6 md:p-8 mb-6">
+                    <div class="flex justify-between items-center border-b border-slate-100 pb-4 mb-5">
                         <div>
-                            <h3 class="text-lg font-extrabold text-purple-900 uppercase tracking-wide">📑 Informe Gerencial Comercial & Logístico (IA)</h3>
-                            <p class="text-xs text-gray-500">Forestadent Ecuador · Basado en datos reales de QuickBooks · ${new Date().toLocaleDateString('es-EC')}</p>
+                            <h3 class="text-lg font-extrabold text-purple-950 uppercase tracking-wide">📑 Informe Gerencial Comercial & Logístico (IA)</h3>
+                            <p class="text-xs text-slate-500">Forestadent Ecuador · Datos auditados de QuickBooks · ${new Date().toLocaleDateString('es-EC')}</p>
                         </div>
                         <div class="flex gap-2 hide-on-print">
-                            <button type="button" onclick="window.print()" class="bg-forestaBlack text-white text-xs font-extrabold px-4 py-2 rounded-lg hover:bg-gray-800">🖨️ Imprimir / PDF</button>
-                            <button type="button" onclick="document.getElementById('cajaInformeIA').classList.add('hidden')" class="bg-gray-100 text-gray-700 text-xs font-bold px-3 py-2 rounded-lg">✕</button>
+                            <button type="button" onclick="window.print()" class="bg-forestaDark text-white text-xs font-bold px-4 py-2 rounded-xl hover:bg-slate-800">🖨️ Imprimir / PDF</button>
+                            <button type="button" onclick="document.getElementById('cajaInformeIA').classList.add('hidden')" class="bg-slate-100 text-slate-600 text-xs font-bold px-3 py-2 rounded-xl hover:bg-slate-200">✕</button>
                         </div>
                     </div>
-                    <div id="contenidoInformeIA" class="text-sm text-gray-700 leading-relaxed space-y-2"></div>
+                    <div id="contenidoInformeIA" class="text-sm text-slate-700 leading-relaxed space-y-2"></div>
                 </div>
 
-                <!-- TARJETAS KPI PRINCIPALES -->
+                <!-- TARJETAS KPI -->
                 <div class="grid grid-cols-2 lg:grid-cols-6 gap-4 mb-6 hide-on-print">
-                    <div class="bg-white rounded-xl p-4 border border-gray-200 shadow-sm">
-                        <p class="text-[10px] font-extrabold text-gray-400 uppercase">Ventas Comerciales</p>
-                        <p class="text-xl font-extrabold text-forestaBlack mt-1">${fmtUSD(rc.ventas_comerciales)}</p>
-                        <p class="text-[10px] text-gray-500 mt-0.5">Excl. retenciones/ISD</p>
+                    <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs">
+                        <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Ventas Comerciales</p>
+                        <p class="text-xl font-extrabold text-slate-900 mt-1.5">${fmtUSD(rc.ventas_comerciales)}</p>
+                        <p class="text-[11px] text-slate-500 mt-1">Sin retenciones/ISD</p>
                     </div>
-                    <div class="bg-white rounded-xl p-4 border border-gray-200 shadow-sm">
-                        <p class="text-[10px] font-extrabold text-gray-400 uppercase">Retenciones / ISD</p>
-                        <p class="text-xl font-extrabold text-amber-700 mt-1">${fmtUSD(rc.retenciones_isd)}</p>
-                        <p class="text-[10px] text-gray-500 mt-0.5">Neto QB: ${fmtUSD(rc.total_neto_qb)}</p>
+                    <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs">
+                        <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Retenciones / ISD</p>
+                        <p class="text-xl font-extrabold text-amber-700 mt-1.5">${fmtUSD(rc.retenciones_isd)}</p>
+                        <p class="text-[11px] text-slate-500 mt-1">Neto QB: ${fmtUSD(rc.total_neto_qb)}</p>
                     </div>
-                    <div class="bg-white rounded-xl p-4 border border-gray-200 shadow-sm">
-                        <p class="text-[10px] font-extrabold text-gray-400 uppercase">Facturas / Ticket</p>
-                        <p class="text-xl font-extrabold text-blue-800 mt-1">${rc.total_facturas}</p>
-                        <p class="text-[10px] text-gray-500 mt-0.5">Prom: ${fmtUSD(rc.ticket_promedio)}</p>
+                    <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs">
+                        <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Facturas / Ticket</p>
+                        <p class="text-xl font-extrabold text-sky-800 mt-1.5">${rc.total_facturas}</p>
+                        <p class="text-[11px] text-slate-500 mt-1">Prom: ${fmtUSD(rc.ticket_promedio)}</p>
                     </div>
-                    <div class="bg-white rounded-xl p-4 border border-gray-200 shadow-sm">
-                        <p class="text-[10px] font-extrabold text-gray-400 uppercase">Clientes Activos</p>
-                        <p class="text-xl font-extrabold text-emerald-700 mt-1">${rc.clientes_unicos}</p>
-                        <p class="text-[10px] text-gray-500 mt-0.5">Dormidos (+45d): ${datos.clientesDormidos.length}</p>
+                    <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs">
+                        <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Clientes Activos</p>
+                        <p class="text-xl font-extrabold text-emerald-700 mt-1.5">${rc.clientes_unicos}</p>
+                        <p class="text-[11px] text-slate-500 mt-1">Dormidos: ${datos.clientesDormidos.length}</p>
                     </div>
-                    <div class="bg-white rounded-xl p-4 border border-red-200 shadow-sm bg-red-50/30">
-                        <p class="text-[10px] font-extrabold text-red-600 uppercase">SKUs Críticos / Neg.</p>
-                        <p class="text-xl font-extrabold text-red-700 mt-1">${pl.resumen.criticos + pl.resumen.negativos}</p>
-                        <p class="text-[10px] text-red-600 mt-0.5">Por reponer: ${pl.resumen.reponer}</p>
+                    <div class="bg-red-50/70 rounded-2xl p-4 border border-red-200 shadow-xs">
+                        <p class="text-[10px] font-bold text-red-600 uppercase tracking-wider">SKUs Críticos / Neg.</p>
+                        <p class="text-xl font-extrabold text-red-700 mt-1.5">${pl.resumen.criticos + pl.resumen.negativos}</p>
+                        <p class="text-[11px] text-red-600 mt-1">Por reponer: ${pl.resumen.reponer}</p>
                     </div>
-                    <div class="bg-white rounded-xl p-4 border border-purple-200 shadow-sm bg-purple-50/40">
-                        <p class="text-[10px] font-extrabold text-purple-700 uppercase">Pedido Sugerido DE</p>
-                        <p class="text-xl font-extrabold text-purple-900 mt-1">${pl.resumen.unidades_a_pedir.toLocaleString('en-US')} uds</p>
-                        <p class="text-[10px] text-purple-700 mt-0.5">LT ${leadTimeDias}d · Cob ${mesesCobertura}m</p>
+                    <div class="bg-forestaDark text-white rounded-2xl p-4 border border-forestaGold/40 shadow-xs">
+                        <p class="text-[10px] font-bold text-forestaGold uppercase tracking-wider">Pedido Sugerido DE</p>
+                        <p class="text-xl font-extrabold text-white mt-1.5">${pl.resumen.unidades_a_pedir.toLocaleString('en-US')} uds</p>
+                        <p class="text-[11px] text-slate-300 mt-1">LT ${leadTimeDias}d · Cob ${mesesCobertura}m</p>
                     </div>
                 </div>
 
-                <!-- EVOLUCIÓN COMERCIAL (MES / QUARTER / SEMESTRE / AÑO) -->
-                <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6 mb-6 hide-on-print">
+                <!-- EVOLUCIÓN COMERCIAL -->
+                <div class="bg-white rounded-2xl shadow-xs border border-slate-200 p-6 mb-6 hide-on-print">
                     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5">
                         <div>
-                            <h3 class="text-base font-extrabold uppercase text-forestaBlack">📊 Evolución de Ventas Comerciales</h3>
-                            <p class="text-xs text-gray-500">Alterna entre vista mensual, trimestral, semestral y anual.</p>
+                            <h2 class="text-base font-extrabold text-slate-900">📊 Evolución de Ventas Comerciales</h2>
+                            <p class="text-xs text-slate-500">Cambia de perspectiva entre Mes, Quarter, Semestre y Año.</p>
                         </div>
-                        <div class="flex flex-wrap gap-2 items-center">
-                            <div class="inline-flex rounded-lg border border-gray-200 p-1 bg-gray-50" id="tabsPeriodo">
-                                <button type="button" onclick="cambiarVistaPeriodo('mensual', this)" class="tab-btn px-3 py-1.5 rounded-md text-xs font-extrabold bg-forestaBlack text-white">Mensual</button>
-                                <button type="button" onclick="cambiarVistaPeriodo('trimestral', this)" class="tab-btn px-3 py-1.5 rounded-md text-xs font-bold text-gray-600">Quarter</button>
-                                <button type="button" onclick="cambiarVistaPeriodo('semestral', this)" class="tab-btn px-3 py-1.5 rounded-md text-xs font-bold text-gray-600">Semestre</button>
-                                <button type="button" onclick="cambiarVistaPeriodo('anual', this)" class="tab-btn px-3 py-1.5 rounded-md text-xs font-bold text-gray-600">Año</button>
-                            </div>
+                        <div class="inline-flex rounded-xl border border-slate-200 p-1 bg-slate-50" id="tabsPeriodo">
+                            <button type="button" onclick="cambiarVistaPeriodo('mensual', this)" class="tab-btn px-3.5 py-1.5 rounded-lg text-xs font-extrabold bg-forestaDark text-white transition">Mensual</button>
+                            <button type="button" onclick="cambiarVistaPeriodo('trimestral', this)" class="tab-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 transition">Quarter</button>
+                            <button type="button" onclick="cambiarVistaPeriodo('semestral', this)" class="tab-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 transition">Semestre</button>
+                            <button type="button" onclick="cambiarVistaPeriodo('anual', this)" class="tab-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 transition">Año</button>
                         </div>
                     </div>
 
                     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                        <div class="lg:col-span-7 bg-gray-50 rounded-xl p-4 border border-gray-100">
+                        <div class="lg:col-span-7 bg-slate-50 rounded-2xl p-4 border border-slate-100">
                             <canvas id="graficoVentasBI" height="220"></canvas>
                         </div>
-                        <div class="lg:col-span-5 overflow-x-auto max-h-[340px] overflow-y-auto border border-gray-100 rounded-xl">
+                        <div class="lg:col-span-5 overflow-x-auto max-h-[340px] overflow-y-auto border border-slate-200 rounded-2xl">
                             <table class="w-full text-left border-collapse">
-                                <thead class="sticky top-0 bg-gray-100 text-[10px] font-extrabold text-gray-500 uppercase">
+                                <thead class="sticky top-0 bg-slate-100 text-[10px] font-extrabold text-slate-500 uppercase">
                                     <tr>
-                                        <th class="p-2.5">Período</th>
-                                        <th class="p-2.5 text-right">Ventas</th>
-                                        <th class="p-2.5 text-center">Fact.</th>
-                                        <th class="p-2.5 text-center">Cli.</th>
-                                        <th class="p-2.5 text-right">Var %</th>
+                                        <th class="px-3 py-2.5">Período</th>
+                                        <th class="px-3 py-2.5 text-right">Ventas</th>
+                                        <th class="px-3 py-2.5 text-center">Fact.</th>
+                                        <th class="px-3 py-2.5 text-center">Cli.</th>
+                                        <th class="px-3 py-2.5 text-right">Var %</th>
                                     </tr>
                                 </thead>
                                 <tbody id="tablaPeriodosBody"></tbody>
@@ -519,40 +524,40 @@ router.get('/admin/bi', async (req, res) => {
                     </div>
                 </div>
 
-                <!-- TOP CLIENTES + RADAR DE CLIENTES DORMIDOS -->
+                <!-- TOP CLIENTES + CLIENTES DORMIDOS -->
                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6 hide-on-print">
-                    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-                        <div class="p-4 border-b border-gray-100 bg-gray-50">
-                            <h3 class="text-sm font-extrabold uppercase text-forestaBlack">🏆 Top 15 Clientes por Facturación</h3>
+                    <div class="bg-white rounded-2xl shadow-xs border border-slate-200 overflow-hidden">
+                        <div class="px-5 py-4 border-b border-slate-100 bg-slate-50/70">
+                            <h3 class="text-sm font-extrabold text-slate-900">🏆 Top 15 Clientes por Facturación</h3>
                         </div>
                         <div class="overflow-x-auto max-h-[380px] overflow-y-auto">
                             <table class="w-full text-left border-collapse">
-                                <thead class="sticky top-0 bg-white border-b border-gray-200 text-[10px] font-extrabold text-gray-400 uppercase">
+                                <thead class="sticky top-0 bg-white border-b border-slate-200 text-[10px] font-extrabold text-slate-400 uppercase">
                                     <tr>
-                                        <th class="p-3">#</th>
-                                        <th class="p-3">Cliente / Institución</th>
-                                        <th class="p-3 text-center">Fact.</th>
-                                        <th class="p-3 text-right">Ventas</th>
-                                        <th class="p-3 text-right">Peso</th>
+                                        <th class="px-4 py-3">#</th>
+                                        <th class="px-4 py-3">Cliente / Institución</th>
+                                        <th class="px-4 py-3 text-center">Fact.</th>
+                                        <th class="px-4 py-3 text-right">Ventas</th>
+                                        <th class="px-4 py-3 text-right">Peso</th>
                                     </tr>
                                 </thead>
-                                <tbody>${filasTopClientes || '<tr><td colspan="5" class="p-6 text-center text-xs text-gray-400">Carga tu CSV de ventas para ver el ranking.</td></tr>'}</tbody>
+                                <tbody>${filasTopClientes || '<tr><td colspan="5" class="p-8 text-center text-xs text-slate-400">Carga tu CSV de ventas para ver el ranking.</td></tr>'}</tbody>
                             </table>
                         </div>
                     </div>
 
-                    <div class="bg-white rounded-xl shadow-sm border border-amber-200 overflow-hidden">
-                        <div class="p-4 border-b border-amber-100 bg-amber-50/70">
-                            <h3 class="text-sm font-extrabold uppercase text-amber-900">⏰ Radar de Clientes Dormidos (+45 días sin compra · >$500)</h3>
+                    <div class="bg-white rounded-2xl shadow-xs border border-amber-200 overflow-hidden">
+                        <div class="px-5 py-4 border-b border-amber-100 bg-amber-50/60">
+                            <h3 class="text-sm font-extrabold text-amber-950">⏰ Radar de Clientes Dormidos (+45 días · &gt;$500)</h3>
                         </div>
                         <div class="overflow-x-auto max-h-[380px] overflow-y-auto">
                             <table class="w-full text-left border-collapse">
-                                <thead class="sticky top-0 bg-white border-b border-gray-200 text-[10px] font-extrabold text-gray-400 uppercase">
+                                <thead class="sticky top-0 bg-white border-b border-slate-200 text-[10px] font-extrabold text-slate-400 uppercase">
                                     <tr>
-                                        <th class="p-3">Cliente</th>
-                                        <th class="p-3 text-center">Inactividad</th>
-                                        <th class="p-3 text-right">Histórico</th>
-                                        <th class="p-3 text-right">Acción</th>
+                                        <th class="px-4 py-3">Cliente</th>
+                                        <th class="px-4 py-3 text-center">Inactividad</th>
+                                        <th class="px-4 py-3 text-right">Histórico</th>
+                                        <th class="px-4 py-3 text-right">Acción</th>
                                     </tr>
                                 </thead>
                                 <tbody>${filasDormidos}</tbody>
@@ -561,35 +566,35 @@ router.get('/admin/bi', async (req, res) => {
                     </div>
                 </div>
 
-                <!-- MOTOR LOGÍSTICO DE REORDEN A ALEMANIA -->
-                <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden hide-on-print">
-                    <div class="p-6 border-b border-gray-100">
+                <!-- PLANIFICADOR LOGÍSTICO ALEMANIA -->
+                <div class="bg-white rounded-2xl shadow-xs border border-slate-200 overflow-hidden hide-on-print">
+                    <div class="p-6 border-b border-slate-100">
                         <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-5">
                             <div>
-                                <h3 class="text-base font-extrabold uppercase text-forestaBlack">🇩🇪 Planificador de Pedidos a Forestadent Alemania</h3>
-                                <p class="text-xs text-gray-500 mt-1">Cruza stock actual contra velocidad real de venta para evitar quiebres y detectar inventario sin rotación (${pl.resumen.sin_rotacion} SKUs).</p>
+                                <h3 class="text-base font-extrabold text-slate-900">🇩🇪 Planificador de Pedidos a Forestadent Alemania</h3>
+                                <p class="text-xs text-slate-500 mt-1">Cruza stock actual contra velocidad real de venta · ${pl.resumen.sin_rotacion} SKUs sin rotación.</p>
                             </div>
-                            <form method="GET" action="/admin/bi" class="flex flex-wrap items-end gap-2 bg-gray-50 p-3 rounded-xl border border-gray-200">
+                            <form method="GET" action="/admin/bi" class="flex flex-wrap items-end gap-2.5 bg-slate-50 p-3 rounded-xl border border-slate-200">
                                 <div>
-                                    <label class="block text-[10px] font-extrabold text-gray-500 uppercase">Año</label>
-                                    <select name="anio" class="border border-gray-300 rounded-md px-2.5 py-1.5 text-xs font-bold bg-white">${opcionesAnio}</select>
+                                    <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Año</label>
+                                    <select name="anio" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold bg-white">${opcionesAnio}</select>
                                 </div>
                                 <div>
-                                    <label class="block text-[10px] font-extrabold text-gray-500 uppercase">Lead Time (días)</label>
-                                    <input type="number" name="lead_time" min="7" max="180" value="${leadTimeDias}" class="w-20 border border-gray-300 rounded-md px-2 py-1.5 text-xs font-bold text-center">
+                                    <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Lead Time (días)</label>
+                                    <input type="number" name="lead_time" min="7" max="180" value="${leadTimeDias}" class="w-20 border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-bold text-center bg-white">
                                 </div>
                                 <div>
-                                    <label class="block text-[10px] font-extrabold text-gray-500 uppercase">Cobertura (meses)</label>
-                                    <input type="number" step="0.5" name="cobertura" min="1" max="12" value="${mesesCobertura}" class="w-20 border border-gray-300 rounded-md px-2 py-1.5 text-xs font-bold text-center">
+                                    <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Cobertura (meses)</label>
+                                    <input type="number" step="0.5" name="cobertura" min="1" max="12" value="${mesesCobertura}" class="w-20 border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-bold text-center bg-white">
                                 </div>
-                                <button type="submit" class="bg-forestaBlack text-white text-xs font-extrabold px-4 py-1.5 rounded-md hover:bg-gray-800">Recalcular</button>
+                                <button type="submit" class="bg-forestaDark text-white text-xs font-bold px-4 py-1.5 rounded-lg hover:bg-slate-800 transition">Recalcular</button>
                             </form>
                         </div>
 
                         <div class="flex flex-col md:flex-row gap-3">
-                            <input type="text" id="buscarLogistica" onkeyup="filtrarLogistica()" placeholder="🔍 Buscar SKU o descripción..." class="flex-1 border border-gray-300 rounded-lg px-3.5 py-2 text-xs font-medium outline-none focus:border-purple-600">
-                            <select id="filtroEstadoLog" onchange="filtrarLogistica()" class="border border-gray-300 rounded-lg px-3 py-2 text-xs font-bold bg-white md:w-64">
-                                <option value="todos">🚦 Todos los SKUs (${pl.resumen.total_skus})</option>
+                            <input type="text" id="buscarLogistica" onkeyup="filtrarLogistica()" placeholder="🔍 Buscar por SKU o descripción..." class="flex-1 border border-slate-300 rounded-xl px-4 py-2.5 text-xs font-medium outline-none focus:border-forestaGold">
+                            <select id="filtroEstadoLog" onchange="filtrarLogistica()" class="border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs font-bold bg-white md:w-64">
+                                <option value="todos">Todos los SKUs (${pl.resumen.total_skus})</option>
                                 <option value="critico">🚨 Solo Críticos (${pl.resumen.criticos})</option>
                                 <option value="negativo">⚠️ Stock Negativo (${pl.resumen.negativos})</option>
                                 <option value="reponer">🟠 Por Reponer (${pl.resumen.reponer})</option>
@@ -601,18 +606,18 @@ router.get('/admin/bi', async (req, res) => {
 
                     <div class="overflow-x-auto max-h-[540px] overflow-y-auto">
                         <table class="w-full text-left border-collapse">
-                            <thead class="sticky top-0 bg-gray-50 border-b border-gray-200 text-[10px] font-extrabold text-gray-500 uppercase">
+                            <thead class="sticky top-0 bg-slate-50 border-b border-slate-200 text-[10px] font-extrabold text-slate-500 uppercase">
                                 <tr>
-                                    <th class="p-3">SKU & Producto</th>
-                                    <th class="p-3 text-center">Stock</th>
-                                    <th class="p-3 text-center">Velocidad</th>
-                                    <th class="p-3 text-center">Cobertura</th>
-                                    <th class="p-3 text-right">Facturación</th>
-                                    <th class="p-3 text-center">Estado</th>
-                                    <th class="p-3 text-center">Pedido Sugerido</th>
+                                    <th class="px-4 py-3">SKU & Producto</th>
+                                    <th class="px-4 py-3 text-center">Stock</th>
+                                    <th class="px-4 py-3 text-center">Velocidad</th>
+                                    <th class="px-4 py-3 text-center">Cobertura</th>
+                                    <th class="px-4 py-3 text-right">Facturación</th>
+                                    <th class="px-4 py-3 text-center">Estado</th>
+                                    <th class="px-4 py-3 text-center">Pedido Sugerido</th>
                                 </tr>
                             </thead>
-                            <tbody>${filasLogistica || '<tr><td colspan="7" class="p-8 text-center text-xs text-gray-400">Carga INVENTARIO.csv y VENTAS.csv arriba para activar el motor logístico.</td></tr>'}</tbody>
+                            <tbody>${filasLogistica || '<tr><td colspan="7" class="p-10 text-center text-xs text-slate-400">Carga INVENTARIO.csv y VENTAS.csv arriba para activar el planificador logístico.</td></tr>'}</tbody>
                         </table>
                     </div>
                 </div>
@@ -628,30 +633,30 @@ router.get('/admin/bi', async (req, res) => {
 
                 function cambiarVistaPeriodo(clave, boton) {
                     document.querySelectorAll('#tabsPeriodo .tab-btn').forEach(b => {
-                        b.classList.remove('bg-forestaBlack', 'text-white', 'font-extrabold');
-                        b.classList.add('text-gray-600', 'font-bold');
+                        b.classList.remove('bg-forestaDark', 'text-white', 'font-extrabold');
+                        b.classList.add('text-slate-600', 'font-semibold');
                     });
                     if (boton) {
-                        boton.classList.remove('text-gray-600', 'font-bold');
-                        boton.classList.add('bg-forestaBlack', 'text-white', 'font-extrabold');
+                        boton.classList.remove('text-slate-600', 'font-semibold');
+                        boton.classList.add('bg-forestaDark', 'text-white', 'font-extrabold');
                     }
 
                     const arr = SERIES_BI[clave] || [];
                     const tbody = document.getElementById('tablaPeriodosBody');
                     tbody.innerHTML = arr.length ? arr.map(r => {
                         const varTxt = r.variacion_pct === null
-                            ? '<span class="text-gray-400">—</span>'
+                            ? '<span class="text-slate-400">—</span>'
                             : (r.variacion_pct >= 0
                                 ? '<span class="text-emerald-700 font-bold">+' + r.variacion_pct + '%</span>'
                                 : '<span class="text-red-600 font-bold">' + r.variacion_pct + '%</span>');
-                        return '<tr class="border-b border-gray-100 text-xs hover:bg-gray-50">' +
-                            '<td class="p-2.5 font-extrabold text-gray-800">' + r.periodo + '</td>' +
-                            '<td class="p-2.5 text-right font-extrabold text-forestaBlack">' + formatoMoneda(r.ventas) + '</td>' +
-                            '<td class="p-2.5 text-center text-gray-600">' + r.facturas + '</td>' +
-                            '<td class="p-2.5 text-center text-gray-600">' + r.clientes + '</td>' +
-                            '<td class="p-2.5 text-right">' + varTxt + '</td>' +
+                        return '<tr class="border-b border-slate-100 text-xs hover:bg-slate-50">' +
+                            '<td class="px-3 py-2.5 font-bold text-slate-800">' + r.periodo + '</td>' +
+                            '<td class="px-3 py-2.5 text-right font-extrabold text-slate-900">' + formatoMoneda(r.ventas) + '</td>' +
+                            '<td class="px-3 py-2.5 text-center text-slate-600">' + r.facturas + '</td>' +
+                            '<td class="px-3 py-2.5 text-center text-slate-600">' + r.clientes + '</td>' +
+                            '<td class="px-3 py-2.5 text-right">' + varTxt + '</td>' +
                         '</tr>';
-                    }).join('') : '<tr><td colspan="5" class="p-6 text-center text-xs text-gray-400">Sin datos cargados.</td></tr>';
+                    }).join('') : '<tr><td colspan="5" class="p-6 text-center text-xs text-slate-400">Sin datos cargados.</td></tr>';
 
                     const ctx = document.getElementById('graficoVentasBI').getContext('2d');
                     if (chartBI) chartBI.destroy();
@@ -662,9 +667,9 @@ router.get('/admin/bi', async (req, res) => {
                             datasets: [{
                                 label: 'Ventas Comerciales (USD)',
                                 data: arr.map(r => r.ventas),
-                                backgroundColor: '#111111',
-                                hoverBackgroundColor: '#B4975A',
-                                borderRadius: 6
+                                backgroundColor: '#0F172A',
+                                hoverBackgroundColor: '#C5A059',
+                                borderRadius: 8
                             }]
                         },
                         options: {
@@ -702,7 +707,7 @@ router.get('/admin/bi', async (req, res) => {
                     const cont = document.getElementById('contenidoInformeIA');
                     const btn = document.getElementById('btnInformeIA');
                     caja.classList.remove('hidden');
-                    cont.innerHTML = '<div class="py-10 text-center text-purple-700 font-extrabold">🧠 Analizando evolución comercial, clientes dormidos y quiebres de inventario con Gemini...</div>';
+                    cont.innerHTML = '<div class="py-10 text-center text-purple-700 font-bold">🧠 Analizando evolución comercial, clientes dormidos y quiebres de inventario con Gemini...</div>';
                     btn.disabled = true;
 
                     try {
@@ -794,7 +799,7 @@ router.post('/admin/bi/importar-inventario', recibirArchivoCSV('archivo_inventar
 
         req.session.alertaBI = {
             tipo: 'ok',
-            texto: `✅ Inventario sincronizado: ${items.length} SKUs actualizados desde QuickBooks${puestosEnCero ? ` y ${puestosEnCero} SKUs ausentes marcados en stock 0` : ''}${errores.length ? ` (${errores.length} filas omitidas)` : ''}.`
+            texto: `Inventario sincronizado: ${items.length} SKUs actualizados desde QuickBooks${puestosEnCero ? ` y ${puestosEnCero} SKUs ausentes marcados en stock 0` : ''}${errores.length ? ` (${errores.length} filas omitidas)` : ''}.`
         };
         res.redirect('/admin/bi');
     } catch (error) {
@@ -842,7 +847,7 @@ router.post('/admin/bi/importar-ventas', recibirArchivoCSV('archivo_ventas'), as
 
         req.session.alertaBI = {
             tipo: 'ok',
-            texto: `✅ Ventas QuickBooks procesadas: ${nuevos.toLocaleString('en-US')} líneas nuevas importadas (${existentes.toLocaleString('en-US')} ya existían). Ventas comerciales del archivo: ${fmtUSD(resumen.ventas_comerciales_netas)} | Retenciones/ISD separadas: ${fmtUSD(resumen.retenciones_isd)}${errores.length ? ` | ${errores.length} filas omitidas` : ''}.`
+            texto: `Ventas QuickBooks procesadas: ${nuevos.toLocaleString('en-US')} líneas nuevas importadas (${existentes.toLocaleString('en-US')} ya existían). Ventas comerciales: ${fmtUSD(resumen.ventas_comerciales_netas)} | Retenciones/ISD separadas: ${fmtUSD(resumen.retenciones_isd)}${errores.length ? ` | ${errores.length} filas omitidas` : ''}.`
         };
         res.redirect('/admin/bi');
     } catch (error) {
@@ -993,7 +998,7 @@ ESTRUCTURA DEL INFORME (en español, conciso y ejecutivo):
         }
 
         const html = esc(textoIA)
-            .replace(/\*\*(.*?)\*\*/g, '<strong class="text-gray-900">$1</strong>')
+            .replace(/\*\*(.*?)\*\*/g, '<strong class="text-slate-900">$1</strong>')
             .replace(/\n/g, '<br>');
 
         return res.json({ success: true, html });
