@@ -32,7 +32,6 @@ function recibirArchivoCSV(campo) {
 
 function decodificarBufferCSV(buffer) {
     const utf8 = buffer.toString('utf8');
-    // Si detecta caracteres corruptos de Windows/Latin-1, usa latin1
     if (utf8.includes('\uFFFD')) {
         return buffer.toString('latin1');
     }
@@ -67,6 +66,10 @@ function normalizarNombre(str) {
 // 2. MOTOR DE CÁLCULO COMERCIAL Y LOGÍSTICO
 // ==========================================
 async function construirDatosBI({ anioFiltro, leadTimeDias, mesesCobertura }) {
+    if (!VentaHistorica || typeof VentaHistorica.distinct !== 'function') {
+        throw new Error('El modelo VentaHistorica no está exportado en modelos/BaseDatos.js');
+    }
+
     const aniosDisponiblesRaw = await VentaHistorica.distinct('anio');
     const aniosDisponibles = aniosDisponiblesRaw
         .map(Number)
@@ -85,7 +88,6 @@ async function construirDatosBI({ anioFiltro, leadTimeDias, mesesCobertura }) {
         Usuario.find({}, { telefono: 1, nombre_whatsapp: 1 }).lean()
     ]);
 
-    // Mapa de teléfonos por nombre normalizado desde CRM para contactar clientes dormidos
     const mapaTelCRM = new Map();
     for (const u of usuariosCRM) {
         const key = normalizarNombre(u.nombre_whatsapp);
@@ -191,7 +193,6 @@ async function construirDatosBI({ anioFiltro, leadTimeDias, mesesCobertura }) {
     const serieSemestral = finalizarSeries(porSemestre);
     const serieAnual = finalizarSeries(porAnio);
 
-    // Top clientes y Radar de clientes dormidos (+45 días sin compra respecto a la última fecha del reporte)
     const fechaCorte = fechaMax || new Date();
     const listaClientes = Array.from(porCliente.values()).map(c => {
         const diasSinCompra = c.ultima_compra
@@ -218,7 +219,6 @@ async function construirDatosBI({ anioFiltro, leadTimeDias, mesesCobertura }) {
         .sort((a, b) => b.ventas - a.ventas)
         .slice(0, 20);
 
-    // Ventana en meses para velocidad de venta logística
     const diasVentana = (fechaMin && fechaMax)
         ? Math.max(1, Math.round((fechaMax.getTime() - fechaMin.getTime()) / (1000 * 60 * 60 * 24)) + 1)
         : 30;
@@ -728,7 +728,6 @@ router.get('/admin/bi', async (req, res) => {
                     }
                 }
 
-                // Cargar vista mensual al iniciar
                 cambiarVistaPeriodo('mensual', document.querySelector('#tabsPeriodo .tab-btn'));
             </script>
         </body>
@@ -823,7 +822,6 @@ router.post('/admin/bi/importar-ventas', recibirArchivoCSV('archivo_ventas'), as
             return res.redirect('/admin/bi');
         }
 
-        // Inserción por lotes de 1,000 registros con upsert por hash_unico (evita duplicados)
         const tamanoLote = 1000;
         let nuevos = 0;
         let existentes = 0;

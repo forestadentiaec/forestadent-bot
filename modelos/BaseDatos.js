@@ -156,6 +156,33 @@ const pacienteClinicaSchema = new mongoose.Schema({
 });
 const PacienteClinica = mongoose.model('PacienteClinica', pacienteClinicaSchema);
 
+// 8. BI & LOGÍSTICA: HISTORIAL DE VENTAS IMPORTADAS DESDE QUICKBOOKS
+const ventaHistoricaSchema = new mongoose.Schema({
+    hash_unico: { type: String, required: true, unique: true, index: true },
+    seccion: { type: String, default: 'Inventory' },
+    categoria: { type: String, default: 'General' },
+    etiqueta_item: { type: String, default: '' },
+    sku: { type: String, default: '', index: true },
+    tipo: { type: String, default: 'Invoice' },
+    fecha: { type: Date, required: true, index: true },
+    fecha_raw: { type: String, default: '' },
+    anio: { type: Number, index: true },
+    mes: { type: Number },
+    ym: { type: String, index: true },
+    quarter: { type: String },
+    semester: { type: String },
+    num_doc: { type: String, default: '' },
+    memo: { type: String, default: '' },
+    cliente: { type: String, default: '', index: true },
+    qty: { type: Number, default: 0 },
+    um: { type: String, default: '' },
+    precio_unitario: { type: Number, default: 0 },
+    monto: { type: Number, default: 0 },
+    es_retencion_impuesto: { type: Boolean, default: false, index: true },
+    fecha_importacion: { type: Date, default: Date.now }
+});
+const VentaHistorica = mongoose.model('VentaHistorica', ventaHistoricaSchema);
+
 module.exports = {
     Usuario,
     Solicitud,
@@ -164,6 +191,7 @@ module.exports = {
     Ticket,
     Clinica,
     PacienteClinica,
+    VentaHistorica,
     inicializarCatalogo,
     hashPassword,
     verificarPassword,
