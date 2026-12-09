@@ -1,4 +1,4 @@
- const express = require('express');
+const express = require('express');
 const router = express.Router();
 const {
     Clinica,
@@ -96,8 +96,10 @@ router.get('/admin/clinicas', async (req, res) => {
         ]);
 
         const mapaPacientes = {};
+        let totalPacientesRed = 0;
         conteosPacientes.forEach(item => {
             mapaPacientes[String(item._id)] = item.total;
+            totalPacientesRed += item.total;
         });
 
         const baseUrl = obtenerUrlBase(req);
@@ -105,51 +107,53 @@ router.get('/admin/clinicas', async (req, res) => {
         const alertaCredenciales = req.session.ultimaCredencialCreada || null;
         delete req.session.ultimaCredencialCreada;
 
+        const activasCount = clinicas.filter(c => c.activo).length;
+
         const bloqueAlertaCredenciales = alertaCredenciales ? `
-        <div class="bg-emerald-50 border-2 border-emerald-400 rounded-xl p-6 mb-8 shadow-md">
+        <div class="bg-emerald-50 border-2 border-emerald-400 rounded-2xl p-6 mb-6 shadow-md">
             <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
                 <div>
-                    <h3 class="text-lg font-extrabold text-emerald-900">✅ Cuenta lista: ${esc(alertaCredenciales.nombre)}</h3>
+                    <h3 class="text-base font-extrabold text-emerald-950">✅ Cuenta lista: ${esc(alertaCredenciales.nombre)}</h3>
                     <p class="text-xs text-emerald-700 font-semibold mt-0.5">${esc(alertaCredenciales.estadoEnvioMeta)}</p>
                     ${alertaCredenciales.avisoLogo ? `<p class="text-xs text-amber-800 font-bold mt-1">⚠️ ${esc(alertaCredenciales.avisoLogo)}</p>` : ''}
                 </div>
                 <div class="flex flex-wrap gap-2">
                     ${alertaCredenciales.telefono ? `
-                    <a href="https://wa.me/${esc(alertaCredenciales.telefono)}?text=${encodeURIComponent(alertaCredenciales.mensajeWhatsApp)}" target="_blank" class="bg-green-600 hover:bg-green-700 text-white text-xs font-extrabold px-4 py-2.5 rounded-lg shadow transition">
+                    <a href="https://wa.me/${esc(alertaCredenciales.telefono)}?text=${encodeURIComponent(alertaCredenciales.mensajeWhatsApp)}" target="_blank" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold px-4 py-2.5 rounded-xl shadow-xs transition">
                         📲 Enviar Credenciales por WhatsApp
                     </a>` : ''}
-                    <button type="button" onclick="copiarMensajeCredenciales()" class="bg-forestaBlack hover:bg-gray-800 text-white text-xs font-extrabold px-4 py-2.5 rounded-lg shadow transition">
+                    <button type="button" onclick="copiarMensajeCredenciales()" class="bg-forestaDark hover:bg-slate-800 text-white text-xs font-extrabold px-4 py-2.5 rounded-xl shadow-xs transition">
                         📋 Copiar Mensaje Completo
                     </button>
                 </div>
             </div>
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs bg-white p-4 rounded-lg border border-emerald-200">
-                <div><span class="text-gray-400 font-bold block uppercase">Usuario</span><span class="font-mono font-bold text-sm text-forestaBlack">${esc(alertaCredenciales.usuario)}</span></div>
-                <div><span class="text-gray-400 font-bold block uppercase">Clave Temporal</span><span class="font-mono font-bold text-sm text-emerald-700">${esc(alertaCredenciales.passwordTemp)}</span></div>
-                <div><span class="text-gray-400 font-bold block uppercase">Web Pública IA</span><a href="${esc(alertaCredenciales.urlPublica)}" target="_blank" class="text-blue-600 underline font-semibold break-all">${esc(alertaCredenciales.urlPublica)}</a></div>
-                <div><span class="text-gray-400 font-bold block uppercase">Panel del Doctor</span><a href="${esc(alertaCredenciales.urlLogin)}" target="_blank" class="text-blue-600 underline font-semibold break-all">${esc(alertaCredenciales.urlLogin)}</a></div>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs bg-white p-4 rounded-xl border border-emerald-200">
+                <div><span class="text-slate-400 font-bold block uppercase text-[10px]">Usuario</span><span class="font-mono font-extrabold text-sm text-slate-900">${esc(alertaCredenciales.usuario)}</span></div>
+                <div><span class="text-slate-400 font-bold block uppercase text-[10px]">Clave Temporal</span><span class="font-mono font-extrabold text-sm text-emerald-700">${esc(alertaCredenciales.passwordTemp)}</span></div>
+                <div><span class="text-slate-400 font-bold block uppercase text-[10px]">Web Pública IA</span><a href="${esc(alertaCredenciales.urlPublica)}" target="_blank" class="text-sky-700 underline font-semibold break-all">${esc(alertaCredenciales.urlPublica)}</a></div>
+                <div><span class="text-slate-400 font-bold block uppercase text-[10px]">Panel del Doctor</span><a href="${esc(alertaCredenciales.urlLogin)}" target="_blank" class="text-sky-700 underline font-semibold break-all">${esc(alertaCredenciales.urlLogin)}</a></div>
             </div>
             <textarea id="textoCredencialesCopiar" class="hidden">${esc(alertaCredenciales.mensajeWhatsApp)}</textarea>
         </div>
         ` : '';
 
         const bloqueSolicitudes = solicitudesPendientes.length > 0 ? `
-        <div class="bg-amber-50 border border-amber-200 rounded-xl p-6 mb-8 shadow-sm">
-            <h2 class="text-base font-extrabold text-amber-900 uppercase tracking-wide mb-3">🚀 Solicitudes Pendientes desde el Chat Web (${solicitudesPendientes.length})</h2>
+        <div class="bg-amber-50/80 border border-amber-200 rounded-2xl p-6 mb-6 shadow-xs">
+            <h2 class="text-sm font-extrabold text-amber-950 uppercase tracking-wide mb-3">🚀 Solicitudes Pendientes desde el Chat Web (${solicitudesPendientes.length})</h2>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 ${solicitudesPendientes.map(s => `
-                <div class="bg-white rounded-lg p-4 border border-amber-200 flex flex-col justify-between gap-3">
+                <div class="bg-white rounded-xl p-4 border border-amber-200 flex flex-col justify-between gap-3 shadow-xs">
                     <div>
                         <div class="flex items-center justify-between gap-2">
-                            <p class="font-bold text-sm text-forestaBlack">${esc(s.nombre_cliente || 'Sin nombre')}</p>
-                            <span class="text-[11px] font-mono text-gray-500">${esc(s.telefono_cliente || '')}</span>
+                            <p class="font-bold text-sm text-slate-900">${esc(s.nombre_cliente || 'Sin nombre')}</p>
+                            <span class="text-[11px] font-mono text-slate-500">${esc(s.telefono_cliente || '')}</span>
                         </div>
-                        <p class="text-xs text-gray-600 mt-2 whitespace-pre-line line-clamp-4">${esc(s.contenido_texto || '')}</p>
+                        <p class="text-xs text-slate-600 mt-2 whitespace-pre-line line-clamp-4">${esc(s.contenido_texto || '')}</p>
                     </div>
-                    <div class="flex gap-2 pt-2 border-t border-gray-100">
+                    <div class="flex gap-2 pt-2 border-t border-slate-100">
                         <button
                             type="button"
-                            class="btn-cargar-solicitud flex-1 bg-forestaGold hover:bg-amber-600 text-white text-xs font-extrabold py-2 px-3 rounded-md transition"
+                            class="btn-cargar-solicitud flex-1 bg-forestaGold hover:bg-amber-600 text-forestaDark hover:text-white text-xs font-extrabold py-2 px-3 rounded-xl transition"
                             data-id="${esc(s._id)}"
                             data-nombre="${esc(s.nombre_cliente || '')}"
                             data-telefono="${esc(s.telefono_cliente || '')}"
@@ -157,7 +161,7 @@ router.get('/admin/clinicas', async (req, res) => {
                             ⚡ Cargar para Aprobar
                         </button>
                         <form action="/admin/clinicas/descartar-solicitud/${esc(s._id)}" method="POST">
-                            <button type="submit" class="bg-gray-100 hover:bg-gray-200 text-gray-600 text-xs font-bold py-2 px-3 rounded-md transition">Ocultar</button>
+                            <button type="submit" class="bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold py-2 px-3 rounded-xl transition">Ocultar</button>
                         </form>
                     </div>
                 </div>
@@ -170,52 +174,54 @@ router.get('/admin/clinicas', async (req, res) => {
             const totalPac = mapaPacientes[String(c._id)] || 0;
             const urlPub = `${baseUrl}/c/${c.slug}`;
             const badgeEstado = c.activo
-                ? '<span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-emerald-100 text-emerald-800">ACTIVA</span>'
-                : '<span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-red-100 text-red-700">PAUSADA</span>';
+                ? '<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 uppercase">Activa</span>'
+                : '<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-red-50 text-red-700 border border-red-200 uppercase">Pausada</span>';
             const badgeClave = c.debe_cambiar_password
-                ? '<span class="text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">Pendiente 1er ingreso</span>'
-                : '<span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">Clave actualizada</span>';
+                ? '<span class="text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">Pendiente 1er ingreso</span>'
+                : '<span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">Clave actualizada</span>';
             const avatarLogo = c.logo_url
-                ? `<img src="${esc(c.logo_url)}" alt="Logo" class="w-10 h-10 rounded-lg object-contain bg-white border border-gray-200 p-0.5 flex-shrink-0">`
-                : `<div class="w-10 h-10 rounded-lg bg-gray-800 text-amber-400 font-extrabold text-sm flex items-center justify-center flex-shrink-0">${esc((c.nombre || 'C').charAt(0).toUpperCase())}</div>`;
+                ? `<img src="${esc(c.logo_url)}" alt="Logo" class="w-10 h-10 rounded-xl object-contain bg-white border border-slate-200 p-0.5 flex-shrink-0">`
+                : `<div class="w-10 h-10 rounded-xl bg-forestaDark text-forestaGold font-extrabold text-sm flex items-center justify-center flex-shrink-0">${esc((c.nombre || 'C').charAt(0).toUpperCase())}</div>`;
+
+            const filtroTexto = `${c.nombre || ''} ${c.responsable || ''} ${c.usuario_acceso || ''} ${c.ciudad || ''}`.toLowerCase();
 
             return `
-            <tr class="border-b border-gray-100 hover:bg-gray-50 transition">
-                <td class="p-4">
+            <tr class="border-b border-slate-100 hover:bg-slate-50/80 transition fila-clinica" data-busqueda="${esc(filtroTexto)}">
+                <td class="px-4 py-4">
                     <div class="flex items-start gap-3">
                         ${avatarLogo}
                         <div>
-                            <div class="font-bold text-sm text-forestaBlack">${esc(c.nombre)}</div>
-                            <div class="text-xs text-gray-500">${esc(c.responsable || '')} · <span class="uppercase font-semibold">${esc(c.tipo)}</span> · ${esc(c.ciudad)}</div>
+                            <div class="font-bold text-sm text-slate-900">${esc(c.nombre)}</div>
+                            <div class="text-xs text-slate-500">${esc(c.responsable || '')} · <span class="uppercase font-semibold">${esc(c.tipo)}</span> · ${esc(c.ciudad)}</div>
                             <div class="mt-1 flex items-center gap-2 flex-wrap">
-                                <span class="text-[11px] font-mono text-gray-500">User: <strong>${esc(c.usuario_acceso)}</strong></span>
+                                <span class="text-[11px] font-mono text-slate-500">User: <strong class="text-slate-800">${esc(c.usuario_acceso)}</strong></span>
                                 ${badgeClave}
                             </div>
                         </div>
                     </div>
                 </td>
-                <td class="p-4 text-xs">
-                    <div class="font-mono text-gray-700 mb-1">${esc(c.telefono_whatsapp || 'Sin WhatsApp')}</div>
-                    <a href="${esc(urlPub)}" target="_blank" class="text-blue-600 hover:underline font-semibold break-all">/c/${esc(c.slug)} ↗</a>
+                <td class="px-4 py-4 text-xs">
+                    <div class="font-mono text-slate-700 mb-1">${esc(c.telefono_whatsapp || 'Sin WhatsApp')}</div>
+                    <a href="${esc(urlPub)}" target="_blank" class="text-sky-700 hover:underline font-semibold break-all">/c/${esc(c.slug)} ↗</a>
                 </td>
-                <td class="p-4 text-center">
-                    <span class="inline-block bg-blue-50 text-blue-800 font-extrabold text-sm px-3 py-1 rounded-lg">${totalPac}</span>
+                <td class="px-4 py-4 text-center">
+                    <span class="inline-block bg-sky-50 text-sky-800 border border-sky-200 font-extrabold text-xs px-3 py-1 rounded-xl">${totalPac}</span>
                 </td>
-                <td class="p-4 text-center">${badgeEstado}</td>
-                <td class="p-4">
+                <td class="px-4 py-4 text-center whitespace-nowrap">${badgeEstado}</td>
+                <td class="px-4 py-4">
                     <div class="flex flex-wrap gap-1.5 justify-end">
                         <form action="/admin/clinicas/estado/${esc(c._id)}" method="POST">
-                            <button type="submit" class="px-2.5 py-1.5 rounded text-[11px] font-bold ${c.activo ? 'bg-amber-100 text-amber-800 hover:bg-amber-200' : 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'} transition">
+                            <button type="submit" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold ${c.activo ? 'bg-amber-100 text-amber-800 hover:bg-amber-200' : 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'} transition">
                                 ${c.activo ? '⏸ Pausar' : '▶ Activar'}
                             </button>
                         </form>
                         <form action="/admin/clinicas/reset-clave/${esc(c._id)}" method="POST" onsubmit="return confirm('¿Generar una nueva contraseña temporal para ${esc(c.nombre)}?');">
-                            <button type="submit" class="px-2.5 py-1.5 rounded text-[11px] font-bold bg-gray-800 text-white hover:bg-black transition">
-                                🔑 Nueva Clave
+                            <button type="submit" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-forestaDark text-white hover:bg-slate-800 transition">
+                                🔑 Clave
                             </button>
                         </form>
                         <form action="/admin/clinicas/eliminar/${esc(c._id)}" method="POST" onsubmit="return confirm('¿Eliminar definitivamente ${esc(c.nombre)} y sus pacientes registrados?');">
-                            <button type="submit" class="px-2.5 py-1.5 rounded text-[11px] font-bold bg-red-50 text-red-700 hover:bg-red-100 border border-red-200 transition">
+                            <button type="submit" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-red-50 text-red-700 hover:bg-red-100 border border-red-200 transition">
                                 🗑
                             </button>
                         </form>
@@ -225,62 +231,88 @@ router.get('/admin/clinicas', async (req, res) => {
             `;
         }).join('') : `
             <tr>
-                <td colspan="5" class="p-10 text-center text-sm text-gray-500">
+                <td colspan="5" class="p-10 text-center text-sm text-slate-400">
                     Todavía no has creado ninguna clínica, consultorio o universidad aliada. Crea la primera arriba para probarla.
                 </td>
             </tr>
         `;
 
-        res.send(`
-        <!DOCTYPE html>
+        res.send(`<!DOCTYPE html>
         <html lang="es">
         <head>
-            <title>Clínicas IA Multi-Tenant | Torre de Control</title>
+            <title>Clínicas IA Multi-Tenant | Forestadent Ecuador</title>
             ${htmlHead}
         </head>
-        <body class="bg-gray-100 min-h-screen p-4 md:p-8">
+        <body class="bg-slate-100 min-h-screen">
+            ${menuNavegacion}
+
             <div class="max-w-7xl mx-auto">
-                ${menuNavegacion}
+                <!-- Encabezado -->
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+                    <div>
+                        <span class="inline-block text-[10px] font-extrabold uppercase tracking-widest text-forestaGold bg-forestaDark px-3 py-1 rounded-full mb-2">Ecosistema Multi-Tenant</span>
+                        <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">Clínicas, Doctores & Universidades IA</h1>
+                        <p class="text-xs text-slate-500 mt-0.5">Activa cuentas aliadas con página pública, asistente IA y panel privado de pacientes.</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        ${cloudActivo
+                            ? '<span class="text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-3 py-1.5 rounded-full">☁️ Cloudinary Activo</span>'
+                            : '<span class="text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200 px-3 py-1.5 rounded-full">⏳ Cloudinary pendiente</span>'}
+                        <a href="/mi-clinica/login" target="_blank" class="bg-forestaDark hover:bg-slate-800 text-forestaGold text-xs font-bold px-4 py-2 rounded-xl shadow-xs transition">🔐 Login de Doctores ↗</a>
+                    </div>
+                </div>
+
+                <!-- KPIs Red Multi-Tenant -->
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+                    <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+                        <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Cuentas Creadas</p>
+                        <p class="text-2xl font-extrabold text-slate-900 mt-1">${clinicas.length}</p>
+                    </div>
+                    <div class="bg-white p-4 rounded-2xl border border-emerald-200 shadow-xs">
+                        <p class="text-[10px] font-bold text-emerald-600 uppercase tracking-wider">🟢 Aliadas Activas</p>
+                        <p class="text-2xl font-extrabold text-emerald-700 mt-1">${activasCount}</p>
+                    </div>
+                    <div class="bg-white p-4 rounded-2xl border border-sky-200 shadow-xs">
+                        <p class="text-[10px] font-bold text-sky-600 uppercase tracking-wider">👥 Pacientes IA Red</p>
+                        <p class="text-2xl font-extrabold text-sky-800 mt-1">${totalPacientesRed}</p>
+                    </div>
+                    <div class="bg-white p-4 rounded-2xl border border-amber-200 shadow-xs">
+                        <p class="text-[10px] font-bold text-amber-600 uppercase tracking-wider">🚀 Solicitudes Web</p>
+                        <p class="text-2xl font-extrabold text-amber-700 mt-1">${solicitudesPendientes.length}</p>
+                    </div>
+                </div>
 
                 ${bloqueAlertaCredenciales}
                 ${bloqueSolicitudes}
 
-                <!-- Formulario de Creación de Nuevo Inquilino (Ilimitado) -->
-                <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6 mb-8">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5 pb-3 border-b border-gray-100">
-                        <div>
-                            <h2 class="text-lg font-extrabold text-forestaBlack uppercase">🏥 Activar Nueva Clínica / Doctor / Universidad</h2>
-                            <p class="text-xs text-gray-500">Genera automáticamente su página web con Chatbot IA, su panel privado (donde cada doctor puede subir su propio logo) y su contraseña temporal.</p>
-                        </div>
-                        <div class="flex items-center gap-2">
-                            ${cloudActivo
-                                ? '<span class="text-[11px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-full">☁️ Cloudinary Activo</span>'
-                                : '<span class="text-[11px] font-extrabold bg-amber-50 text-amber-800 border border-amber-200 px-2.5 py-1 rounded-full">⏳ Cloudinary pendiente</span>'}
-                            <span class="text-xs font-bold bg-gray-100 text-gray-600 px-3 py-1 rounded-full">Activas: ${clinicas.filter(c => c.activo).length} / ${clinicas.length}</span>
-                        </div>
+                <!-- Formulario de Creación de Nuevo Inquilino -->
+                <div class="bg-white rounded-2xl shadow-xs border border-slate-200 p-6 mb-6">
+                    <div class="mb-5 pb-3 border-b border-slate-100">
+                        <h2 class="text-base font-extrabold text-slate-900">🏥 Activar Nueva Clínica / Doctor / Universidad</h2>
+                        <p class="text-xs text-slate-500 mt-0.5">Genera automáticamente su página web con Chatbot IA, su panel privado (donde cada doctor puede subir su propio logo) y su contraseña temporal.</p>
                     </div>
 
                     <form action="/admin/clinicas/crear" method="POST" enctype="multipart/form-data" id="formCrearClinica" class="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <input type="hidden" name="solicitud_id" id="inputSolicitudId" value="">
 
                         <div>
-                            <label class="block text-xs font-extrabold text-gray-600 uppercase mb-1">Nombre de Clínica / Consultorio *</label>
-                            <input type="text" name="nombre" id="inputNombreClinica" required placeholder="Ej: Ortodoncia Dra. Pérez" class="w-full border border-gray-300 rounded-lg p-2.5 text-sm outline-none focus:border-forestaGold">
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Nombre de Clínica / Consultorio *</label>
+                            <input type="text" name="nombre" id="inputNombreClinica" required placeholder="Ej: Ortodoncia Dra. Pérez" class="w-full border border-slate-300 rounded-xl p-2.5 text-sm outline-none focus:border-forestaGold">
                         </div>
 
                         <div>
-                            <label class="block text-xs font-extrabold text-gray-600 uppercase mb-1">Nombre del Doctor / Responsable *</label>
-                            <input type="text" name="responsable" id="inputResponsable" required placeholder="Ej: Dra. María Pérez" class="w-full border border-gray-300 rounded-lg p-2.5 text-sm outline-none focus:border-forestaGold">
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Nombre del Doctor / Responsable *</label>
+                            <input type="text" name="responsable" id="inputResponsable" required placeholder="Ej: Dra. María Pérez" class="w-full border border-slate-300 rounded-xl p-2.5 text-sm outline-none focus:border-forestaGold">
                         </div>
 
                         <div>
-                            <label class="block text-xs font-extrabold text-gray-600 uppercase mb-1">WhatsApp del Consultorio *</label>
-                            <input type="text" name="telefono_whatsapp" id="inputTelefonoClinica" required placeholder="Ej: 0991234567" class="w-full border border-gray-300 rounded-lg p-2.5 text-sm outline-none focus:border-forestaGold">
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">WhatsApp del Consultorio *</label>
+                            <input type="text" name="telefono_whatsapp" id="inputTelefonoClinica" required placeholder="Ej: 0991234567" class="w-full border border-slate-300 rounded-xl p-2.5 text-sm outline-none focus:border-forestaGold">
                         </div>
 
                         <div>
-                            <label class="block text-xs font-extrabold text-gray-600 uppercase mb-1">Tipo de Establecimiento</label>
-                            <select name="tipo" class="w-full border border-gray-300 rounded-lg p-2.5 text-sm bg-white outline-none focus:border-forestaGold">
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Tipo de Establecimiento</label>
+                            <select name="tipo" class="w-full border border-slate-300 rounded-xl p-2.5 text-sm bg-white outline-none focus:border-forestaGold">
                                 <option value="consultorio">Consultorio Particular</option>
                                 <option value="clinica">Clínica Odontológica</option>
                                 <option value="universidad">Universidad / Posgrado</option>
@@ -288,57 +320,60 @@ router.get('/admin/clinicas', async (req, res) => {
                         </div>
 
                         <div>
-                            <label class="block text-xs font-extrabold text-gray-600 uppercase mb-1">Ciudad</label>
-                            <input type="text" name="ciudad" value="Quito" class="w-full border border-gray-300 rounded-lg p-2.5 text-sm outline-none focus:border-forestaGold">
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Ciudad</label>
+                            <input type="text" name="ciudad" value="Quito" class="w-full border border-slate-300 rounded-xl p-2.5 text-sm outline-none focus:border-forestaGold">
                         </div>
 
                         <div>
-                            <label class="block text-xs font-extrabold text-gray-600 uppercase mb-1">Usuario de Acceso (Opcional)</label>
-                            <input type="text" name="usuario_acceso" placeholder="Si lo dejas vacío se genera automático" class="w-full border border-gray-300 rounded-lg p-2.5 text-sm outline-none focus:border-forestaGold">
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Usuario de Acceso (Opcional)</label>
+                            <input type="text" name="usuario_acceso" placeholder="Se genera automático si queda vacío" class="w-full border border-slate-300 rounded-xl p-2.5 text-sm outline-none focus:border-forestaGold">
                         </div>
 
                         <div class="md:col-span-3">
-                            <label class="block text-xs font-extrabold text-gray-600 uppercase mb-1">Servicios Principales (separados por coma)</label>
-                            <input type="text" name="servicios" value="Ortodoncia convencional, Autoligado estético y metálico, Alineadores invisibles, Valoración inicial" class="w-full border border-gray-300 rounded-lg p-2.5 text-sm outline-none focus:border-forestaGold">
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Servicios Principales (separados por coma)</label>
+                            <input type="text" name="servicios" value="Ortodoncia convencional, Autoligado estético y metálico, Alineadores invisibles, Valoración inicial" class="w-full border border-slate-300 rounded-xl p-2.5 text-sm outline-none focus:border-forestaGold">
                         </div>
 
                         <div class="md:col-span-2">
-                            <label class="block text-xs font-extrabold text-gray-600 uppercase mb-1">📤 Subir Logo Inicial (Opcional — el doctor también puede subirlo en su panel)</label>
-                            <input type="file" name="logo_file" accept="image/*" class="w-full border border-gray-300 rounded-lg p-2 text-xs bg-gray-50 file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-bold file:bg-forestaBlack file:text-white cursor-pointer">
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">📤 Subir Logo Inicial (Opcional — el doctor también puede subirlo en su panel)</label>
+                            <input type="file" name="logo_file" accept="image/*" class="w-full border border-slate-300 rounded-xl p-2 text-xs bg-slate-50 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-forestaDark file:text-white cursor-pointer">
                         </div>
 
                         <div>
-                            <label class="block text-xs font-extrabold text-gray-600 uppercase mb-1">O URL de Logo (Opcional)</label>
-                            <input type="url" name="logo_url" placeholder="https://..." class="w-full border border-gray-300 rounded-lg p-2.5 text-sm outline-none focus:border-forestaGold">
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">O URL de Logo (Opcional)</label>
+                            <input type="url" name="logo_url" placeholder="https://..." class="w-full border border-slate-300 rounded-xl p-2.5 text-sm outline-none focus:border-forestaGold">
                         </div>
 
-                        <div class="md:col-span-3 flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2">
-                            <label class="inline-flex items-center gap-2 text-xs font-semibold text-gray-600 cursor-pointer">
-                                <input type="checkbox" name="enviar_meta_api" value="1" checked class="rounded border-gray-300">
+                        <div class="md:col-span-3 flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2 border-t border-slate-100">
+                            <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-600 cursor-pointer">
+                                <input type="checkbox" name="enviar_meta_api" value="1" checked class="rounded border-slate-300">
                                 <span>Intentar envío automático de credenciales por Meta WhatsApp API (además del botón manual)</span>
                             </label>
-                            <button type="submit" class="bg-forestaBlack hover:bg-gray-800 text-white font-extrabold text-xs uppercase tracking-wider px-6 py-3 rounded-lg shadow transition">
+                            <button type="submit" class="bg-forestaDark hover:bg-slate-800 text-forestaGold font-extrabold text-xs uppercase tracking-wider px-6 py-3 rounded-xl shadow-sm transition">
                                 ✨ Crear Cuenta y Generar Clave Temporal
                             </button>
                         </div>
                     </form>
                 </div>
 
-                <!-- Listado de Clínicas / Inquilinos -->
-                <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-                    <div class="p-5 border-b border-gray-100 flex items-center justify-between">
-                        <h2 class="text-base font-extrabold text-forestaBlack uppercase">Directorio de Clientes Aliados con IA</h2>
-                        <a href="/mi-clinica/login" target="_blank" class="text-xs font-bold text-blue-600 hover:underline">Abrir Login de Doctores (/mi-clinica/login) ↗</a>
+                <!-- Directorio de Clínicas -->
+                <div class="bg-white rounded-2xl shadow-xs border border-slate-200 overflow-hidden">
+                    <div class="p-5 border-b border-slate-100 bg-slate-50/70 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                        <h2 class="text-sm font-extrabold text-slate-900 uppercase tracking-wide">Directorio de Clientes Aliados con IA</h2>
+                        <div class="relative w-full md:w-72">
+                            <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">🔍</span>
+                            <input type="text" id="buscarClinicas" onkeyup="filtrarClinicas()" placeholder="Buscar clínica, doctor o usuario..." class="w-full pl-9 pr-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-medium outline-none focus:border-forestaGold">
+                        </div>
                     </div>
                     <div class="overflow-x-auto">
                         <table class="w-full text-left border-collapse">
                             <thead>
-                                <tr class="bg-gray-50 text-[11px] font-extrabold text-gray-500 uppercase tracking-wider border-b border-gray-200">
-                                    <th class="p-4">Clínica / Usuario</th>
-                                    <th class="p-4">WhatsApp y Enlace Público</th>
-                                    <th class="p-4 text-center">Pacientes IA</th>
-                                    <th class="p-4 text-center">Estado</th>
-                                    <th class="p-4 text-right">Acciones</th>
+                                <tr class="bg-slate-50 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider border-b border-slate-200">
+                                    <th class="px-4 py-3">Clínica / Usuario</th>
+                                    <th class="px-4 py-3">WhatsApp y Enlace Público</th>
+                                    <th class="px-4 py-3 text-center">Pacientes IA</th>
+                                    <th class="px-4 py-3 text-center">Estado</th>
+                                    <th class="px-4 py-3 text-right">Acciones</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -350,6 +385,14 @@ router.get('/admin/clinicas', async (req, res) => {
             </div>
 
             <script>
+                function filtrarClinicas() {
+                    const q = (document.getElementById('buscarClinicas').value || '').toLowerCase();
+                    document.querySelectorAll('.fila-clinica').forEach(tr => {
+                        const txt = tr.getAttribute('data-busqueda') || '';
+                        tr.style.display = !q || txt.includes(q) ? '' : 'none';
+                    });
+                }
+
                 document.querySelectorAll('.btn-cargar-solicitud').forEach(btn => {
                     btn.addEventListener('click', () => {
                         document.getElementById('inputSolicitudId').value = btn.dataset.id || '';
@@ -370,8 +413,7 @@ router.get('/admin/clinicas', async (req, res) => {
                 }
             </script>
         </body>
-        </html>
-        `);
+        </html>`);
     } catch (error) {
         console.error('❌ Error cargando /admin/clinicas:', error);
         res.status(500).send('Error cargando módulo de Clínicas IA.');
@@ -399,7 +441,6 @@ router.post('/admin/clinicas/crear', manejarSubidaImagen('logo_file'), async (re
             return res.send(`<script>alert('⚠️ Debes ingresar al menos el nombre y el WhatsApp.'); window.location.href='/admin/clinicas';</script>`);
         }
 
-        // Subida opcional del logo inicial a Cloudinary
         if (req.errorSubida) {
             avisoLogo = `La clínica se creó, pero el logo no se subió: ${req.errorSubida}`;
         } else if (req.file && req.file.buffer) {
@@ -416,7 +457,6 @@ router.post('/admin/clinicas/crear', manejarSubidaImagen('logo_file'), async (re
             }
         }
 
-        // Generar slug único
         const slugBase = crearSlugLimpio(nombre);
         let slugFinal = slugBase;
         let contador = 2;
@@ -424,7 +464,6 @@ router.post('/admin/clinicas/crear', manejarSubidaImagen('logo_file'), async (re
             slugFinal = `${slugBase}-${contador++}`;
         }
 
-        // Generar usuario único
         const userBase = crearSlugLimpio(req.body.usuario_acceso || slugFinal).replace(/-/g, '.');
         let usuarioFinal = userBase;
         let contUser = 2;
@@ -432,7 +471,6 @@ router.post('/admin/clinicas/crear', manejarSubidaImagen('logo_file'), async (re
             usuarioFinal = `${userBase}${contUser++}`;
         }
 
-        // Generar clave temporal encriptada
         const passwordTemp = generarPasswordTemporal();
         const password_hash = hashPassword(passwordTemp);
 
@@ -453,7 +491,6 @@ router.post('/admin/clinicas/crear', manejarSubidaImagen('logo_file'), async (re
         });
         await nuevaClinica.save();
 
-        // Si venía de una solicitud pendiente del chat web, la marcamos como atendida
         if (solicitudId) {
             await Solicitud.findByIdAndUpdate(solicitudId, { estado_atencion: 'atendido' }).catch(() => {});
         }
