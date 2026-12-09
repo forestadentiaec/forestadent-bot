@@ -6,7 +6,6 @@ const { htmlHead } = require('../vistas/Plantillas');
 // 1. PANTALLA VISUAL DE LOGIN
 // ==========================================
 router.get('/login', (req, res) => {
-    // Si ya tiene la llave, lo mandamos directo al dashboard sin pedir clave
     if (req.session && req.session.adminLogueado) return res.redirect('/admin/dashboard');
     
     res.send(`
@@ -40,9 +39,8 @@ router.get('/login', (req, res) => {
 router.post('/login', (req, res) => {
     const { usuario, password } = req.body;
     
-    // Credenciales de acceso
     if (usuario === 'nestor' && password === 'Foresta2026!') {
-        req.session.adminLogueado = true; // Le damos la llave maestra
+        req.session.adminLogueado = true;
         res.redirect('/admin/dashboard');
     } else {
         res.send(`<script>alert('❌ Credenciales incorrectas. Acceso denegado.'); window.location.href='/login';</script>`);
@@ -53,8 +51,8 @@ router.post('/login', (req, res) => {
 // 3. CERRAR SESIÓN
 // ==========================================
 router.get('/logout', (req, res) => {
-    req.session.destroy(); // Destruye la llave maestra
-    res.redirect('/login'); // Te saca al login
+    req.session.destroy();
+    res.redirect('/login');
 });
 
 // ==========================================
@@ -62,13 +60,12 @@ router.get('/logout', (req, res) => {
 // ==========================================
 const verificarAutenticacion = (req, res, next) => {
     if (req.session && req.session.adminLogueado) {
-        next(); // Tiene la llave, lo dejamos pasar a la ruta que pidió
+        next();
     } else {
-        res.redirect('/login'); // No tiene llave, lo mandamos a la puerta (Login)
+        res.redirect('/login');
     }
 };
 
-// 🚨 APLICAMOS EL CANDADO A TODO LO QUE EMPIECE CON /admin 🚨
 router.use('/admin', verificarAutenticacion);
 
 // ==========================================

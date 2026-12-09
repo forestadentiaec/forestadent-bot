@@ -8,19 +8,15 @@ function parsearNumeroQB(valor) {
     let s = String(valor).trim();
     if (!s) return NaN;
 
-    // Quitar símbolos de moneda o espacios si existieran
     s = s.replace(/\s+/g, '');
 
     if (s.includes(',') && s.includes('.')) {
         if (s.lastIndexOf(',') > s.lastIndexOf('.')) {
-            // Formato 1.234,56
             s = s.replace(/\./g, '').replace(',', '.');
         } else {
-            // Formato 1,234.56
             s = s.replace(/,/g, '');
         }
     } else if (s.includes(',')) {
-        // Formato 1234,56
         s = s.replace(',', '.');
     }
 
@@ -220,7 +216,6 @@ function parsearVentasCSV(contenidoTexto) {
 
             const periodo = calcularPeriodoMeta(fecha);
 
-            // Clave única determinista para evitar duplicar filas al re-importar
             const hashUnico = crypto
                 .createHash('sha256')
                 .update(`${i}|${tipoTx}|${fechaRaw}|${numDoc}|${sku}|${etiquetaItem}|${cliente}|${monto.toFixed(4)}`)
@@ -263,13 +258,10 @@ function parsearVentasCSV(contenidoTexto) {
                 es_retencion_impuesto: esRetencionOImpuesto
             });
         } else {
-            // Actualizar jerarquía de encabezados o ignorar filas Total / TOTAL
             for (let colIdx = 0; colIdx < 8; colIdx++) {
                 const val = (cols[colIdx] || '').trim();
                 if (val) {
-                    if (val.startsWith('Total ') || val === 'TOTAL') {
-                        // Fila de subtotal/total: no es encabezado de ítem
-                    } else {
+                    if (!val.startsWith('Total ') && val !== 'TOTAL') {
                         jerarquia[colIdx] = val;
                         Object.keys(jerarquia).forEach(k => {
                             if (Number(k) > colIdx) delete jerarquia[k];
@@ -317,7 +309,6 @@ function calcularPlanAbastecimiento({
     const mesesObjetivo = Math.max(0.5, Number(mesesCoberturaObjetivo) || 3);
     const mesesTransito = ltDias / 30.4375;
 
-    // Agrupar ventas por SKU dentro de la ventana seleccionada
     const mapaVentas = new Map();
     for (const v of ventasHistoricas) {
         if (v.es_retencion_impuesto) continue;
@@ -345,7 +336,6 @@ function calcularPlanAbastecimiento({
     const filas = [];
     const skusProcesados = new Set();
 
-    // Cruzar catálogo/inventario actual con ventas históricas
     for (const p of productos) {
         const skuKey = String(p.codigo || '').trim();
         if (skuKey) skusProcesados.add(skuKey);
@@ -362,7 +352,6 @@ function calcularPlanAbastecimiento({
             ? stockActual / ventaMensual
             : (stockActual > 0 ? 999 : 0);
 
-        // Stock objetivo = cobertura deseada + margen de tránsito
         const stockObjetivo = (ventaMensual * mesesObjetivo) + (ventaMensual * mesesTransito * 0.5);
         const pedidoSugerido = ventaMensual > 0
             ? Math.max(0, Math.ceil(stockObjetivo - stockActual))
@@ -403,7 +392,6 @@ function calcularPlanAbastecimiento({
         });
     }
 
-    // Detectar SKUs con ventas históricas que no figuran en el último INVENTARIO.csv (probable stock 0)
     for (const [skuKey, vInfo] of mapaVentas.entries()) {
         if (skusProcesados.has(skuKey)) continue;
         if (vInfo.unidades_vendidas <= 0 && vInfo.facturacion <= 0) continue;
