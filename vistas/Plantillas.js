@@ -57,9 +57,11 @@ const menuNavegacion = `
 </style>
 
 <!-- Barra superior fija en móvil y tablet -->
-<header class="lg:hidden fixed top-0 left-0 right-0 bg-forestaDark text-white px-4 py-3 flex items-center justify-between border-b-2 border-forestaGold z-40 shadow-lg hide-on-print">
+<header class="lg:hidden fixed top-0 left-0 right-0 bg-forestaDark text-white px-4 py-2.5 flex items-center justify-between border-b-2 border-forestaGold z-40 shadow-lg hide-on-print">
     <div class="flex items-center gap-3 min-w-0">
-        <img src="/logo-vector-forestadent.webp" alt="Forestadent" class="h-8 w-auto object-contain bg-white rounded-md px-1.5 py-0.5 flex-shrink-0" onerror="this.style.display='none'">
+        <div class="bg-white rounded-lg h-10 w-28 flex items-center justify-center overflow-hidden flex-shrink-0 shadow-xs">
+            <img src="/logo-vector-forestadent.webp" alt="Forestadent" class="w-full h-full object-contain scale-[1.35]" onerror="this.style.display='none'">
+        </div>
         <div class="truncate">
             <p class="text-xs font-extrabold uppercase tracking-wider leading-tight truncate">Torre de Control</p>
             <p class="text-[10px] text-forestaGold font-bold uppercase tracking-widest">Forestadent Ecuador</p>
@@ -82,12 +84,12 @@ const menuNavegacion = `
 
 <!-- Barra Lateral Fija (Sidebar) -->
 <aside id="sidebarTorre" class="fixed top-0 left-0 h-screen w-64 bg-forestaDark text-white border-r border-white/10 z-50 flex flex-col justify-between transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out shadow-2xl hide-on-print">
-    <!-- Cabecera de Marca -->
-    <div class="p-5 border-b border-white/10">
-        <div class="bg-white rounded-xl p-3 flex items-center justify-center shadow-sm mb-3.5">
-            <img src="/logo-vector-forestadent.webp" alt="Forestadent Ecuador" class="h-11 w-auto object-contain" onerror="this.style.display='none'">
+    <!-- Cabecera de Marca (Logo optimizado con recorte de márgenes vacíos) -->
+    <div class="p-4 border-b border-white/10">
+        <div class="bg-white rounded-xl h-20 w-full flex items-center justify-center overflow-hidden shadow-sm mb-3 px-1">
+            <img src="/logo-vector-forestadent.webp" alt="Forestadent Ecuador" class="w-full h-full object-contain scale-[1.35]" onerror="this.style.display='none'">
         </div>
-        <div class="flex items-center justify-between">
+        <div class="flex items-center justify-between px-1">
             <div>
                 <p class="text-xs font-extrabold uppercase tracking-wider text-white">Torre de Control</p>
                 <p class="text-[10px] font-bold uppercase tracking-widest text-forestaGold mt-0.5">Forestadent B2B Ecuador</p>

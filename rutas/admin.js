@@ -22,8 +22,8 @@ router.get('/login', (req, res) => {
     <body class="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-800 flex items-center justify-center p-4">
         <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden border border-white/10">
             <div class="bg-forestaDark px-8 pt-8 pb-7 text-center border-b-4 border-forestaGold">
-                <div class="bg-white rounded-2xl px-5 py-3 inline-flex items-center justify-center shadow-md mb-4">
-                    <img src="/logo-vector-forestadent.webp" alt="Forestadent Ecuador" class="h-12 object-contain" onerror="this.style.display='none'">
+                <div class="bg-white rounded-2xl h-20 w-64 mx-auto flex items-center justify-center overflow-hidden shadow-md mb-4 px-2">
+                    <img src="/logo-vector-forestadent.webp" alt="Forestadent Ecuador" class="w-full h-full object-contain scale-[1.35]" onerror="this.style.display='none'">
                 </div>
                 <h1 class="text-xl font-extrabold uppercase text-white tracking-wider">Torre de Control</h1>
                 <p class="text-[11px] text-forestaGold font-bold mt-1 tracking-widest uppercase">Forestadent B2B Ecuador</p>
