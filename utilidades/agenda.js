@@ -132,7 +132,6 @@ function obtenerCuposLibresDoctor(doctor, fechaStr, citasDelDia, bloqueosDelDia)
     const diasLab = Array.isArray(doctor.dias_laborales) ? doctor.dias_laborales.map(Number) : [1, 2, 3, 4, 5];
     if (!diasLab.includes(diaSem)) return [];
 
-    // Si existe bloqueo de día completo
     if (bloqueosDelDia.some(b => b.todo_el_dia)) return [];
 
     const iniJornada = aMinutos(doctor.hora_inicio) ?? (9 * 60);
@@ -146,16 +145,24 @@ function obtenerCuposLibresDoctor(doctor, fechaStr, citasDelDia, bloqueosDelDia)
     const esHoy = fechaStr === ahoraEC.fechaStr;
 
     const cupos = [];
-    for (let cursor = iniJornada; cursor + duracion <= finJornada; cursor += duracion) {
+    let cursor = iniJornada;
+
+    while (cursor + duracion <= finJornada) {
         const slotIni = cursor;
         const slotFin = cursor + duracion;
 
-        // Margen mínimo de 30 minutos si es hoy
-        if (esHoy && slotIni <= ahoraEC.horaMinutos + 30) continue;
-
-        // Excluir franja de almuerzo si está configurada
+        // Si el turno toca la franja de almuerzo, saltar limpio al fin del almuerzo (ej. 14:00)
         if (almIni !== null && almFin !== null && almFin > almIni) {
-            if (haySolapamiento(slotIni, slotFin, almIni, almFin)) continue;
+            if (haySolapamiento(slotIni, slotFin, almIni, almFin)) {
+                cursor = Math.max(almFin, cursor + 1);
+                continue;
+            }
+        }
+
+        // Margen mínimo de 30 minutos si es hoy
+        if (esHoy && slotIni <= ahoraEC.horaMinutos + 30) {
+            cursor += duracion;
+            continue;
         }
 
         // Excluir bloqueos parciales
@@ -164,21 +171,28 @@ function obtenerCuposLibresDoctor(doctor, fechaStr, citasDelDia, bloqueosDelDia)
             const bFin = aMinutos(b.hora_fin);
             return bIni !== null && bFin !== null && haySolapamiento(slotIni, slotFin, bIni, bFin);
         });
-        if (chocaBloqueo) continue;
+        if (chocaBloqueo) {
+            cursor += duracion;
+            continue;
+        }
 
-        // Excluir citas ya ocupadas (pendiente_confirmacion, confirmada o atendida)
+        // Excluir citas ya ocupadas
         const chocaCita = citasDelDia.some(c => {
             if (c.estado === 'cancelada') return false;
             const cIni = aMinutos(c.hora_inicio);
             const cFin = aMinutos(c.hora_fin);
             return cIni !== null && cFin !== null && haySolapamiento(slotIni, slotFin, cIni, cFin);
         });
-        if (chocaCita) continue;
+        if (chocaCita) {
+            cursor += duracion;
+            continue;
+        }
 
         cupos.push({
             hora_inicio: deMinutos(slotIni),
             hora_fin: deMinutos(slotFin)
         });
+        cursor += duracion;
     }
 
     return cupos;
@@ -249,7 +263,7 @@ async function obtenerDisponibilidadClinica(clinica, diasAdelante = 7, doctorIdF
 }
 
 // ==========================================
-// 5. AGENDAR CITA CON BLOQUEO REAL EN ESTADO PENDIENTE_CONFIRMACION
+// 5. AGENDAR CITA CON BLOQUEO REAL
 // ==========================================
 async function agendarCitaPendiente({
     clinica,
@@ -296,11 +310,44 @@ async function agendarCitaPendiente({
         }).lean()
     ]);
 
-    const cuposLibres = obtenerCuposLibresDoctor(doctor, fecha, citasDia, bloqueosDia);
-    const cupoElegido = cuposLibres.find(c => c.hora_inicio === deMinutos(minInicio));
+    const duracion = Math.max(15, Math.min(180, Number(doctor.duracion_cita_min) || 45));
+    let cupoElegido = null;
 
-    if (!cupoElegido) {
-        return { ok: false, error: 'Ese horario ya no está disponible en este sillón. Por favor elige otro cupo libre.' };
+    if (origen === 'manual') {
+        // El doctor/admin puede agendar a cualquier hora exacta siempre que no choque con otra cita
+        const slotIni = minInicio;
+        const slotFin = Math.min(minInicio + duracion, (23 * 60) + 59);
+
+        const citaChoque = citasDia.find(c => {
+            if (c.estado === 'cancelada') return false;
+            const cIni = aMinutos(c.hora_inicio);
+            const cFin = aMinutos(c.hora_fin);
+            return cIni !== null && cFin !== null && haySolapamiento(slotIni, slotFin, cIni, cFin);
+        });
+
+        if (citaChoque) {
+            return {
+                ok: false,
+                error: `Ese horario se cruza en ${doctor.sillon} con ${citaChoque.paciente_nombre} (${citaChoque.hora_inicio} – ${citaChoque.hora_fin}).`
+            };
+        }
+
+        cupoElegido = {
+            hora_inicio: deMinutos(slotIni),
+            hora_fin: deMinutos(slotFin)
+        };
+    } else {
+        // Para pacientes desde Web IA / WhatsApp: validación estricta contra cupos disponibles
+        const cuposLibres = obtenerCuposLibresDoctor(doctor, fecha, citasDia, bloqueosDia);
+        cupoElegido = cuposLibres.find(c => c.hora_inicio === deMinutos(minInicio));
+
+        if (!cupoElegido) {
+            const ahoraEC = obtenerAhoraEcuador();
+            if (fecha < ahoraEC.fechaStr || (fecha === ahoraEC.fechaStr && minInicio <= ahoraEC.horaMinutos + 30)) {
+                return { ok: false, error: 'Esa fecha u hora ya pasó. Por favor elige un horario posterior.' };
+            }
+            return { ok: false, error: 'Ese horario ya no está disponible en este sillón. Por favor elige otro cupo libre.' };
+        }
     }
 
     const nuevaCita = await new CitaClinica({
