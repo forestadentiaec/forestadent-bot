@@ -21,7 +21,6 @@ const {
 } = require('../utilidades/cloudinary');
 const {
     obtenerAhoraEcuador,
-    sumarDiasFecha,
     formatearFechaBonita,
     crearUsuarioLimpio,
     asegurarDoctorPrincipal,
@@ -93,10 +92,8 @@ async function verificarSesionClinica(req, res, next) {
             if (doctor.debe_cambiar_password && req.path !== '/mi-clinica/cambiar-clave' && req.path !== '/mi-clinica/logout') {
                 return res.redirect('/mi-clinica/cambiar-clave');
             }
-        } else {
-            if (clinica.debe_cambiar_password && req.path !== '/mi-clinica/cambiar-clave' && req.path !== '/mi-clinica/logout') {
-                return res.redirect('/mi-clinica/cambiar-clave');
-            }
+        } else if (clinica.debe_cambiar_password && req.path !== '/mi-clinica/cambiar-clave' && req.path !== '/mi-clinica/logout') {
+            return res.redirect('/mi-clinica/cambiar-clave');
         }
 
         next();
@@ -114,7 +111,7 @@ function soloAdminClinica(req, res, next) {
 }
 
 // ==========================================
-// 2. LOGIN UNIFICADO (ADMIN DE CLÍNICA O DOCTOR INDIVIDUAL)
+// 2. LOGIN UNIFICADO (ADMIN DE CLÍNICA O DOCTOR)
 // ==========================================
 router.get('/mi-clinica/login', (req, res) => {
     if (req.session && req.session.clinicaId) {
@@ -144,7 +141,6 @@ router.get('/mi-clinica/login', (req, res) => {
                 <h1 class="text-lg font-extrabold uppercase text-white tracking-wider">Mi Consultorio IA</h1>
                 <p class="text-[11px] text-[#C5A059] font-bold mt-1 tracking-widest uppercase">Acceso Administradores y Doctores</p>
             </div>
-
             <div class="p-8">
                 ${mensajeError}
                 <form action="/mi-clinica/login" method="POST" class="space-y-4">
@@ -172,7 +168,6 @@ router.post('/mi-clinica/login', async (req, res) => {
         const usuario = (req.body.usuario || '').trim().toLowerCase();
         const password = req.body.password || '';
 
-        // 1. Buscar primero como Administrador de Clínica
         const clinica = await Clinica.findOne({ usuario_acceso: usuario });
         if (clinica && verificarPassword(password, clinica.password_hash)) {
             if (!clinica.activo) {
@@ -181,12 +176,9 @@ router.post('/mi-clinica/login', async (req, res) => {
             req.session.clinicaId = clinica._id.toString();
             req.session.clinicaRol = 'admin';
             req.session.doctorId = null;
-
-            if (clinica.debe_cambiar_password) return res.redirect('/mi-clinica/cambiar-clave');
-            return res.redirect('/mi-clinica/panel');
+            return res.redirect(clinica.debe_cambiar_password ? '/mi-clinica/cambiar-clave' : '/mi-clinica/panel');
         }
 
-        // 2. Buscar como Doctor / Sillón individual
         const doctor = await DoctorClinica.findOne({ usuario_acceso: usuario });
         if (doctor && verificarPassword(password, doctor.password_hash)) {
             if (!doctor.activo) {
@@ -199,9 +191,7 @@ router.post('/mi-clinica/login', async (req, res) => {
             req.session.clinicaId = clinicaPadre._id.toString();
             req.session.clinicaRol = 'doctor';
             req.session.doctorId = doctor._id.toString();
-
-            if (doctor.debe_cambiar_password) return res.redirect('/mi-clinica/cambiar-clave');
-            return res.redirect('/mi-clinica/panel');
+            return res.redirect(doctor.debe_cambiar_password ? '/mi-clinica/cambiar-clave' : '/mi-clinica/panel');
         }
 
         return res.redirect('/mi-clinica/login?msg=Usuario+o+contrase%C3%B1a+incorrectos');
@@ -225,7 +215,6 @@ router.get('/mi-clinica/cambiar-clave', verificarSesionClinica, (req, res) => {
     const err = req.query.err
         ? `<div class="bg-red-50 border border-red-200 text-red-700 text-xs font-bold p-3 rounded-xl mb-4">${esc(req.query.err)}</div>`
         : '';
-
     const esDoctor = req.rolClinica === 'doctor';
     const nombreMostrar = esDoctor ? req.doctorActual.nombre : (req.clinica.responsable || req.clinica.nombre);
     const esObligatorio = esDoctor ? req.doctorActual.debe_cambiar_password : req.clinica.debe_cambiar_password;
@@ -299,7 +288,7 @@ router.post('/mi-clinica/cambiar-clave', verificarSesionClinica, async (req, res
 });
 
 // ==========================================
-// 4. KIT QR PNG DESCARGABLE (USA QRCODE YA INSTALADO)
+// 4. KIT QR PNG Y EXPORTAR CSV
 // ==========================================
 router.get('/mi-clinica/qr.png', verificarSesionClinica, (req, res) => {
     try {
@@ -318,9 +307,6 @@ router.get('/mi-clinica/qr.png', verificarSesionClinica, (req, res) => {
     }
 });
 
-// ==========================================
-// 5. EXPORTAR PACIENTES A CSV
-// ==========================================
 router.get('/mi-clinica/pacientes/exportar-csv', verificarSesionClinica, async (req, res) => {
     try {
         const filtro = { clinica_id: req.clinica._id };
@@ -328,12 +314,10 @@ router.get('/mi-clinica/pacientes/exportar-csv', verificarSesionClinica, async (
             filtro.$or = [{ doctor_id: req.doctorActual._id }, { doctor_id: null }];
         }
         const pacientes = await PacienteClinica.find(filtro).sort({ ultima_interaccion: -1 }).lean();
-
-        const encabezados = ['Nombre', 'Telefono', 'Canal', 'Estado', 'Motivo', 'Notas', 'Fecha_Registro'];
-        const lineas = [encabezados.join(';')];
+        const limpiar = (v) => `"${String(v || '').replace(/"/g, '""').replace(/\r?\n/g, ' ')}"`;
+        const lineas = [['Nombre', 'Telefono', 'Canal', 'Estado', 'Motivo', 'Notas', 'Fecha_Registro'].join(';')];
 
         for (const p of pacientes) {
-            const limpiar = (v) => `"${String(v || '').replace(/"/g, '""').replace(/\r?\n/g, ' ')}"`;
             lineas.push([
                 limpiar(p.nombre),
                 limpiar(p.telefono),
@@ -345,17 +329,16 @@ router.get('/mi-clinica/pacientes/exportar-csv', verificarSesionClinica, async (
             ].join(';'));
         }
 
-        const csv = '\uFEFF' + lineas.join('\r\n');
         res.setHeader('Content-Type', 'text/csv; charset=utf-8');
         res.setHeader('Content-Disposition', `attachment; filename="Pacientes_${req.clinica.slug}.csv"`);
-        res.send(csv);
+        res.send('\uFEFF' + lineas.join('\r\n'));
     } catch (error) {
         res.status(500).send('Error exportando CSV.');
     }
 });
 
 // ==========================================
-// 6. PANEL PRIVADO PRINCIPAL MULTI-ROL (/mi-clinica/panel)
+// 5. PANEL PRIVADO PRINCIPAL MULTI-ROL (/mi-clinica/panel)
 // ==========================================
 router.get('/mi-clinica/panel', verificarSesionClinica, async (req, res) => {
     try {
@@ -370,19 +353,14 @@ router.get('/mi-clinica/panel', verificarSesionClinica, async (req, res) => {
         const tabActual = tabsPermitidos.includes(req.query.tab) ? req.query.tab : 'agenda';
 
         const ahoraEC = obtenerAhoraEcuador();
-        const filtroRango = (req.query.rango || 'proximos').trim(); // 'hoy', 'proximos', 'pendientes', 'todos'
+        const filtroRango = (req.query.rango || 'proximos').trim();
         const filtroDocAgenda = esAdmin ? (req.query.doc || 'todos') : String(req.doctorActual._id);
 
-        // Consultas paralelas según rol
         const queryCitas = { clinica_id: c._id };
         if (filtroDocAgenda !== 'todos') queryCitas.doctor_id = filtroDocAgenda;
-        if (filtroRango === 'hoy') {
-            queryCitas.fecha = ahoraEC.fechaStr;
-        } else if (filtroRango === 'proximos') {
-            queryCitas.fecha = { $gte: ahoraEC.fechaStr };
-        } else if (filtroRango === 'pendientes') {
-            queryCitas.estado = 'pendiente_confirmacion';
-        }
+        if (filtroRango === 'hoy') queryCitas.fecha = ahoraEC.fechaStr;
+        else if (filtroRango === 'proximos') queryCitas.fecha = { $gte: ahoraEC.fechaStr };
+        else if (filtroRango === 'pendientes') queryCitas.estado = 'pendiente_confirmacion';
 
         const queryPacientes = { clinica_id: c._id };
         if (!esAdmin) {
@@ -433,12 +411,9 @@ router.get('/mi-clinica/panel', verificarSesionClinica, async (req, res) => {
         const nombreUsuarioActivo = esAdmin ? (c.responsable || c.nombre) : req.doctorActual.nombre;
         const etiquetaRol = esAdmin ? 'Admin de Clínica' : `${req.doctorActual.sillon || 'Doctor'}`;
 
-        // ==========================================
-        // CONSTRUCCIÓN DEL CONTENIDO SEGÚN PESTAÑA ACTIVA
-        // ==========================================
         let contenidoTab = '';
 
-        // ---------- TAB 1: AGENDA MULTI-SILLÓN ----------
+        // --- TAB AGENDA ---
         if (tabActual === 'agenda') {
             const opcionesDocFiltro = esAdmin ? `
                 <select name="doc" onchange="this.form.submit()" class="border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold bg-white">
@@ -479,33 +454,21 @@ router.get('/mi-clinica/panel', verificarSesionClinica, async (req, res) => {
                     <td class="px-4 py-3.5 text-center whitespace-nowrap">${badge}</td>
                     <td class="px-4 py-3.5">
                         <div class="flex flex-wrap gap-1.5 justify-end">
-                            ${ci.estado === 'pendiente_confirmacion' ? `
-                                <form action="/mi-clinica/cita/${ci._id}/estado" method="POST">
-                                    <input type="hidden" name="estado" value="confirmada">
-                                    <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg transition">✅ Confirmar</button>
-                                </form>` : ''}
-                            ${ci.estado === 'confirmada' ? `
-                                <form action="/mi-clinica/cita/${ci._id}/estado" method="POST">
-                                    <input type="hidden" name="estado" value="atendida">
-                                    <button type="submit" class="bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg transition">🏁 Atendida</button>
-                                </form>` : ''}
-                            ${ci.estado !== 'cancelada' && ci.estado !== 'atendida' ? `
-                                <form action="/mi-clinica/cita/${ci._id}/estado" method="POST" onsubmit="return confirm('¿Cancelar esta cita y liberar el horario en la agenda?');">
-                                    <input type="hidden" name="estado" value="cancelada">
-                                    <button type="submit" class="bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-[11px] font-bold px-2.5 py-1.5 rounded-lg transition">✕ Liberar</button>
-                                </form>` : ''}
+                            ${ci.estado === 'pendiente_confirmacion' ? `<form action="/mi-clinica/cita/${ci._id}/estado" method="POST"><input type="hidden" name="estado" value="confirmada"><button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg transition">✅ Confirmar</button></form>` : ''}
+                            ${ci.estado === 'confirmada' ? `<form action="/mi-clinica/cita/${ci._id}/estado" method="POST"><input type="hidden" name="estado" value="atendida"><button type="submit" class="bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg transition">🏁 Atendida</button></form>` : ''}
+                            ${ci.estado !== 'cancelada' && ci.estado !== 'atendida' ? `<form action="/mi-clinica/cita/${ci._id}/estado" method="POST" onsubmit="return confirm('¿Cancelar esta cita y liberar el horario en la agenda?');"><input type="hidden" name="estado" value="cancelada"><button type="submit" class="bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-[11px] font-bold px-2.5 py-1.5 rounded-lg transition">✕ Liberar</button></form>` : ''}
                             ${linkWa ? `<a href="${linkWa}" target="_blank" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-bold px-2.5 py-1.5 rounded-lg transition">📲 WA</a>` : ''}
                         </div>
                     </td>
                 </tr>`;
-            }).join('') : `<tr><td colspan="5" class="p-10 text-center text-xs text-slate-400">No hay citas en este filtro. Las citas que agende tu Asistente IA aparecerán aquí bloqueando el cupo automáticamente.</td></tr>`;
+            }).join('') : `<tr><td colspan="5" class="p-10 text-center text-xs text-slate-400">No hay citas en este filtro. Las citas agendadas por la IA aparecerán aquí bloqueando el cupo automáticamente.</td></tr>`;
 
             contenidoTab = `
                 <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
                     <div>
                         <span class="inline-block text-[10px] font-extrabold uppercase tracking-widest text-[#C5A059] bg-[#0B1120] px-3 py-1 rounded-full mb-2">Agenda Inteligente (Hora Ecuador)</span>
                         <h1 class="text-2xl font-extrabold text-slate-900">Control de Citas ${esAdmin ? 'Multi-Sillón' : '— ' + esc(req.doctorActual.nombre)}</h1>
-                        <p class="text-xs text-slate-500 mt-0.5">Hoy: <strong>${esc(formatearFechaBonita(ahoraEC.fechaStr))}</strong> · Las citas agendadas por IA quedan bloqueadas en estado <em>Pendiente de confirmación</em>.</p>
+                        <p class="text-xs text-slate-500 mt-0.5">Hoy: <strong>${esc(formatearFechaBonita(ahoraEC.fechaStr))}</strong> · Las citas agendadas por IA quedan bloqueadas como <em>Pendiente de confirmación</em>.</p>
                     </div>
                     <form method="GET" action="/mi-clinica/panel" class="flex flex-wrap gap-2">
                         <input type="hidden" name="tab" value="agenda">
@@ -519,7 +482,6 @@ router.get('/mi-clinica/panel', verificarSesionClinica, async (req, res) => {
                     </form>
                 </div>
 
-                <!-- Agendar Cita Manual -->
                 <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 mb-6">
                     <h2 class="text-xs font-extrabold text-slate-800 uppercase tracking-wider mb-3">➕ Agendar Cita Manual (Bloquea automáticamente en la IA)</h2>
                     <form action="/mi-clinica/cita/crear" method="POST" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
@@ -533,7 +495,6 @@ router.get('/mi-clinica/panel', verificarSesionClinica, async (req, res) => {
                     </form>
                 </div>
 
-                <!-- Tabla de Citas -->
                 <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
                     <div class="overflow-x-auto">
                         <table class="w-full text-left border-collapse">
@@ -549,18 +510,17 @@ router.get('/mi-clinica/panel', verificarSesionClinica, async (req, res) => {
                             <tbody>${filasCitas}</tbody>
                         </table>
                     </div>
-                </div>
-            `;
+                </div>`;
         }
 
-        // ---------- TAB 2: PACIENTES + HISTORIAL DE CHAT IA ----------
+        // --- TAB PACIENTES ---
         if (tabActual === 'pacientes') {
             const filasPac = pacientes.length > 0 ? pacientes.map((p, idx) => {
                 const fechaTxt = p.ultima_interaccion || p.fecha
                     ? new Date(p.ultima_interaccion || p.fecha).toLocaleDateString('es-EC', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
                     : '';
                 const telLimpio = normalizarTelefonoEC(p.telefono);
-                const linkWa = `https://wa.me/${telLimpio}?text=${encodeURIComponent(`Hola ${p.nombre}, te escribimos desde${c.nombre} en seguimiento a tu consulta.`)}`;
+                const linkWa = `https://wa.me/${telLimpio}?text=${encodeURIComponent(`Hola ${p.nombre}, te escribimos desde ${c.nombre} en seguimiento a tu consulta.`)}`;
                 const cantMsgs = Array.isArray(p.mensajes) ? p.mensajes.length : 0;
                 const badgeCanal = p.canal === 'whatsapp_api'
                     ? '<span class="text-[10px] font-bold bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-md">WhatsApp API</span>'
@@ -614,12 +574,11 @@ router.get('/mi-clinica/panel', verificarSesionClinica, async (req, res) => {
                     <div>
                         <span class="inline-block text-[10px] font-extrabold uppercase tracking-widest text-[#C5A059] bg-[#0B1120] px-3 py-1 rounded-full mb-2">Mini-CRM Clínico</span>
                         <h1 class="text-2xl font-extrabold text-slate-900">Base de Pacientes e Historial IA (${pacientes.length})</h1>
-                        <p class="text-xs text-slate-500 mt-0.5">Lee cada conversación que tuvieron tus pacientes con la IA antes de llamarlos o atenderlos.</p>
+                        <p class="text-xs text-slate-500 mt-0.5">Lee cada conversación que tuvieron tus pacientes con la IA antes de atenderlos.</p>
                     </div>
                     <a href="/mi-clinica/pacientes/exportar-csv" class="bg-[#0B1120] hover:bg-slate-800 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xs transition">⬇️ Exportar Base (.CSV)</a>
                 </div>
 
-                <!-- Alta manual rápida -->
                 <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 mb-6">
                     <h2 class="text-xs font-extrabold text-slate-800 uppercase tracking-wider mb-3">➕ Registrar Paciente Manualmente</h2>
                     <form action="/mi-clinica/paciente/crear" method="POST" class="grid grid-cols-1 md:grid-cols-4 gap-3">
@@ -649,7 +608,6 @@ router.get('/mi-clinica/panel', verificarSesionClinica, async (req, res) => {
                     </div>
                 </div>
 
-                <!-- Modal Historial de Chat -->
                 <div id="modalChatPac" class="fixed inset-0 bg-slate-950/60 z-50 hidden flex items-center justify-center p-4">
                     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-xl overflow-hidden border border-slate-200">
                         <div class="bg-[#0B1120] text-white px-5 py-4 flex justify-between items-center border-b-4 border-[#C5A059]">
@@ -689,24 +647,18 @@ router.get('/mi-clinica/panel', verificarSesionClinica, async (req, res) => {
                                     '<p>' + txtSeguro + '</p></div></div>';
                             }).join('');
                         } else {
-                            cuerpo.innerHTML = '<div class="text-center text-slate-500 py-8">' + (p.resumen ? '<p class="font-bold mb-1">Resumen guardado:</p><p>' + p.resumen + '</p>' : 'Este paciente aún no registra mensajes en el historial detallado.') + '</div>';
+                            cuerpo.innerHTML = '<div class="text-center text-slate-500 py-8">' + (p.resumen ? '<p class="font-bold mb-1">Resumen guardado:</p><p>' + p.resumen + '</p>' : 'Este paciente aún no registra mensajes en el historial.') + '</div>';
                         }
                         document.getElementById('modalChatPac').classList.remove('hidden');
                     }
-                </script>
-            `;
+                </script>`;
         }
 
-        // ---------- TAB 3: HORARIOS Y BLOQUEOS ----------
+        // --- TAB HORARIO ---
         if (tabActual === 'horario') {
             const diasNombres = [
-                { num: 1, nom: 'Lunes' },
-                { num: 2, nom: 'Martes' },
-                { num: 3, nom: 'Miércoles' },
-                { num: 4, nom: 'Jueves' },
-                { num: 5, nom: 'Viernes' },
-                { num: 6, nom: 'Sábado' },
-                { num: 0, nom: 'Domingo' }
+                { num: 1, nom: 'Lunes' }, { num: 2, nom: 'Martes' }, { num: 3, nom: 'Miércoles' },
+                { num: 4, nom: 'Jueves' }, { num: 5, nom: 'Viernes' }, { num: 6, nom: 'Sábado' }, { num: 0, nom: 'Domingo' }
             ];
             const diasActivos = Array.isArray(docHorario.dias_laborales) ? docHorario.dias_laborales.map(Number) : [1, 2, 3, 4, 5];
 
@@ -722,7 +674,7 @@ router.get('/mi-clinica/panel', verificarSesionClinica, async (req, res) => {
             const filasBloqueos = bloqueosDoc.length > 0 ? bloqueosDoc.map(b => `
                 <div class="flex items-center justify-between p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs">
                     <div>
-                        <p class="font-extrabold text-slate-900">${esc(formatearFechaBonita(b.fecha))} ${b.todo_el_dia ? '· Todo el día' : `· ${esc(b.hora_inicio)} a${esc(b.hora_fin)}`}</p>
+                        <p class="font-extrabold text-slate-900">${esc(formatearFechaBonita(b.fecha))} ${b.todo_el_dia ? '· Todo el día' : `· ${esc(b.hora_inicio)} a ${esc(b.hora_fin)}`}</p>
                         <p class="text-[11px] text-slate-500">${esc(b.motivo)}</p>
                     </div>
                     <form action="/mi-clinica/bloqueo/${b._id}/eliminar" method="POST">
@@ -738,60 +690,36 @@ router.get('/mi-clinica/panel', verificarSesionClinica, async (req, res) => {
                     <h1 class="text-2xl font-extrabold text-slate-900">Mi Horario y Bloqueos de Agenda</h1>
                     <p class="text-xs text-slate-500 mt-0.5">El Asistente IA solo ofrecerá cupos libres dentro de esta jornada (hora de Ecuador UTC-5).</p>
                 </div>
-
                 ${selectorDoctorHorario}
-
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                    <!-- Jornada Semanal -->
                     <form action="/mi-clinica/horario/guardar" method="POST" class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-4">
                         <input type="hidden" name="doctor_id" value="${docHorario._id}">
                         <h2 class="text-sm font-extrabold text-slate-900 border-b border-slate-100 pb-3">🕒 Jornada de ${esc(docHorario.nombre)} (${esc(docHorario.sillon)})</h2>
-
                         <div>
                             <label class="block text-[11px] font-bold text-slate-600 uppercase mb-2">Días de Atención</label>
                             <div class="flex flex-wrap gap-2">
-                                ${diasNombres.map(d => `
-                                    <label class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold cursor-pointer">
-                                        <input type="checkbox" name="dias_laborales" value="${d.num}" ${diasActivos.includes(d.num) ? 'checked' : ''} class="accent-[#0B1120]">
-                                        <span>${d.nom}</span>
-                                    </label>`).join('')}
+                                ${diasNombres.map(d => `<label class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold cursor-pointer"><input type="checkbox" name="dias_laborales" value="${d.num}" ${diasActivos.includes(d.num) ? 'checked' : ''} class="accent-[#0B1120]"><span>${d.nom}</span></label>`).join('')}
                             </div>
                         </div>
-
                         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                            <div>
-                                <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Apertura</label>
-                                <input type="time" name="hora_inicio" value="${esc(docHorario.hora_inicio || '09:00')}" class="w-full border border-slate-300 rounded-xl p-2 text-xs font-bold">
-                            </div>
-                            <div>
-                                <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Cierre</label>
-                                <input type="time" name="hora_fin" value="${esc(docHorario.hora_fin || '18:00')}" class="w-full border border-slate-300 rounded-xl p-2 text-xs font-bold">
-                            </div>
-                            <div>
-                                <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Almuerzo Ini.</label>
-                                <input type="time" name="almuerzo_inicio" value="${esc(docHorario.almuerzo_inicio || '13:00')}" class="w-full border border-slate-300 rounded-xl p-2 text-xs font-bold">
-                            </div>
-                            <div>
-                                <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Almuerzo Fin</label>
-                                <input type="time" name="almuerzo_fin" value="${esc(docHorario.almuerzo_fin || '14:00')}" class="w-full border border-slate-300 rounded-xl p-2 text-xs font-bold">
-                            </div>
+                            <div><label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Apertura</label><input type="time" name="hora_inicio" value="${esc(docHorario.hora_inicio || '09:00')}" class="w-full border border-slate-300 rounded-xl p-2 text-xs font-bold"></div>
+                            <div><label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Cierre</label><input type="time" name="hora_fin" value="${esc(docHorario.hora_fin || '18:00')}" class="w-full border border-slate-300 rounded-xl p-2 text-xs font-bold"></div>
+                            <div><label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Almuerzo Ini.</label><input type="time" name="almuerzo_inicio" value="${esc(docHorario.almuerzo_inicio || '13:00')}" class="w-full border border-slate-300 rounded-xl p-2 text-xs font-bold"></div>
+                            <div><label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Almuerzo Fin</label><input type="time" name="almuerzo_fin" value="${esc(docHorario.almuerzo_fin || '14:00')}" class="w-full border border-slate-300 rounded-xl p-2 text-xs font-bold"></div>
                         </div>
-
                         <div>
                             <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Duración estándar de cada cita</label>
                             <select name="duracion_cita_min" class="w-full sm:w-56 border border-slate-300 rounded-xl p-2.5 text-xs font-bold bg-white">
                                 ${[20, 30, 45, 60, 90].map(m => `<option value="${m}" ${Number(docHorario.duracion_cita_min || 45) === m ? 'selected' : ''}>${m} minutos</option>`).join('')}
                             </select>
                         </div>
-
                         <div class="pt-2 text-right">
                             <button type="submit" class="bg-[#0B1120] hover:bg-slate-800 text-[#C5A059] font-extrabold text-xs uppercase px-6 py-3 rounded-xl shadow-xs transition">💾 Guardar Jornada</button>
                         </div>
                     </form>
 
-                    <!-- Bloqueos Manuales -->
                     <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-4">
-                        <h2 class="text-sm font-extrabold text-slate-900 border-b border-slate-100 pb-3">🚫 Bloquear Día o Franja (Vacaciones / Congreso)</h2>
+                        <h2 class="text-sm font-extrabold text-slate-900 border-b border-slate-100 pb-3">🚫 Bloquear Día o Franja</h2>
                         <form action="/mi-clinica/bloqueo/crear" method="POST" class="space-y-3">
                             <input type="hidden" name="doctor_id" value="${docHorario._id}">
                             <div>
@@ -811,11 +739,10 @@ router.get('/mi-clinica/panel', verificarSesionClinica, async (req, res) => {
                         </form>
                         <div class="pt-3 border-t border-slate-100 space-y-2">${filasBloqueos}</div>
                     </div>
-                </div>
-            `;
+                </div>`;
         }
 
-        // ---------- TAB 4: DOCTORES / SILLONES (SOLO ADMIN) ----------
+        // --- TAB DOCTORES / SILLONES ---
         if (tabActual === 'doctores' && esAdmin) {
             const bloqueCredDoc = credencialDoctor ? `
                 <div class="bg-emerald-50 border-2 border-emerald-400 rounded-2xl p-5 mb-6 shadow-sm">
@@ -848,20 +775,12 @@ router.get('/mi-clinica/panel', verificarSesionClinica, async (req, res) => {
                     <td class="px-4 py-3.5 text-right whitespace-nowrap">
                         <div class="flex justify-end gap-1.5">
                             <a href="/mi-clinica/panel?tab=horario&doc_horario=${d._id}" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold px-2.5 py-1.5 rounded-lg">🕒 Horario</a>
-                            <form action="/mi-clinica/doctores/${d._id}/reset-clave" method="POST" onsubmit="return confirm('¿Generar nueva clave temporal para ${esc(d.nombre)}?');">
-                                <button type="submit" class="bg-[#0B1120] text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg">🔑 Clave</button>
-                            </form>
-                            <form action="/mi-clinica/doctores/${d._id}/estado" method="POST">
-                                <button type="submit" class="bg-amber-100 text-amber-800 text-[11px] font-bold px-2.5 py-1.5 rounded-lg">${d.activo ? '⏸' : '▶'}</button>
-                            </form>
-                            ${doctores.length > 1 ? `
-                            <form action="/mi-clinica/doctores/${d._id}/eliminar" method="POST" onsubmit="return confirm('¿Eliminar este sillón/doctor?');">
-                                <button type="submit" class="bg-red-50 text-red-700 border border-red-200 text-[11px] font-bold px-2.5 py-1.5 rounded-lg">🗑</button>
-                            </form>` : ''}
+                            <form action="/mi-clinica/doctores/${d._id}/reset-clave" method="POST" onsubmit="return confirm('¿Generar nueva clave temporal para ${esc(d.nombre)}?');"><button type="submit" class="bg-[#0B1120] text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg">🔑 Clave</button></form>
+                            <form action="/mi-clinica/doctores/${d._id}/estado" method="POST"><button type="submit" class="bg-amber-100 text-amber-800 text-[11px] font-bold px-2.5 py-1.5 rounded-lg">${d.activo ? '⏸' : '▶'}</button></form>
+                            ${doctores.length > 1 ? `<form action="/mi-clinica/doctores/${d._id}/eliminar" method="POST" onsubmit="return confirm('¿Eliminar este sillón/doctor?');"><button type="submit" class="bg-red-50 text-red-700 border border-red-200 text-[11px] font-bold px-2.5 py-1.5 rounded-lg">🗑</button></form>` : ''}
                         </div>
                     </td>
-                </tr>
-            `).join('');
+                </tr>`).join('');
 
             contenidoTab = `
                 <div class="mb-6">
@@ -869,9 +788,7 @@ router.get('/mi-clinica/panel', verificarSesionClinica, async (req, res) => {
                     <h1 class="text-2xl font-extrabold text-slate-900">Doctores y Sillones de Atención (${doctores.length})</h1>
                     <p class="text-xs text-slate-500 mt-0.5">Cada especialista recibe su propio usuario y mini-panel para administrar su agenda y citas.</p>
                 </div>
-
                 ${bloqueCredDoc}
-
                 <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 mb-6">
                     <h2 class="text-xs font-extrabold text-slate-800 uppercase tracking-wider mb-3.5">➕ Agregar Nuevo Doctor / Sillón</h2>
                     <form action="/mi-clinica/doctores/crear" method="POST" class="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -883,7 +800,6 @@ router.get('/mi-clinica/panel', verificarSesionClinica, async (req, res) => {
                         <button type="submit" class="bg-[#0B1120] hover:bg-slate-800 text-[#C5A059] font-extrabold text-xs uppercase rounded-xl px-4 py-2.5 transition">✨ Crear Doctor + Clave</button>
                     </form>
                 </div>
-
                 <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
                     <div class="overflow-x-auto">
                         <table class="w-full text-left border-collapse">
@@ -899,19 +815,17 @@ router.get('/mi-clinica/panel', verificarSesionClinica, async (req, res) => {
                             <tbody>${filasDocs}</tbody>
                         </table>
                     </div>
-                </div>
-            `;
+                </div>`;
         }
 
-        // ---------- TAB 5: KIT QR & CAPTACIÓN ----------
+        // --- TAB KIT QR ---
         if (tabActual === 'qr') {
             contenidoTab = `
                 <div class="mb-6">
                     <span class="inline-block text-[10px] font-extrabold uppercase tracking-widest text-[#C5A059] bg-[#0B1120] px-3 py-1 rounded-full mb-2">Generación de Leads</span>
                     <h1 class="text-2xl font-extrabold text-slate-900">Kit QR de Recepción y Enlace Público</h1>
-                    <p class="text-xs text-slate-500 mt-0.5">Imprime tu QR en recepción o compártelo en Instagram y WhatsApp para que tus pacientes agenden 24/7.</p>
+                    <p class="text-xs text-slate-500 mt-0.5">Imprime tu QR en recepción o compártelo en redes para que tus pacientes agenden 24/7.</p>
                 </div>
-
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                     <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-xs p-6 text-center">
                         <p class="text-[11px] font-extrabold uppercase tracking-widest text-[#C5A059] mb-1">${esc(c.nombre)}</p>
@@ -924,7 +838,6 @@ router.get('/mi-clinica/panel', verificarSesionClinica, async (req, res) => {
                             <a href="${esc(urlPublica)}" target="_blank" class="bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs px-4 py-2.5 rounded-xl transition">🌐 Abrir Web IA ↗</a>
                         </div>
                     </div>
-
                     <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-5">
                         <div>
                             <label class="block text-[11px] font-extrabold text-slate-500 uppercase mb-1.5">Enlace directo para Instagram, Facebook y WhatsApp Business</label>
@@ -938,11 +851,10 @@ router.get('/mi-clinica/panel', verificarSesionClinica, async (req, res) => {
                             <p class="text-xs text-slate-600 leading-relaxed">✨ ¡Hola! Consulta tratamientos de ortodoncia y reserva tu valoración 24/7 con nuestro Asistente Virtual aquí 👉 ${esc(urlPublica)}</p>
                         </div>
                     </div>
-                </div>
-            `;
+                </div>`;
         }
 
-        // ---------- TAB 6: PEDIR INSUMOS A FORESTADENT ECUADOR ----------
+        // --- TAB PEDIR INSUMOS A FORESTADENT ---
         if (tabActual === 'insumos') {
             const waForesta = obtenerWhatsAppForestadent();
             const opcionesProductos = catalogoProductos.map(p =>
@@ -953,7 +865,7 @@ router.get('/mi-clinica/panel', verificarSesionClinica, async (req, res) => {
                 <div class="bg-emerald-50 border-2 border-emerald-400 rounded-2xl p-5 mb-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div>
                         <h3 class="text-sm font-extrabold text-emerald-950">✅ Pedido registrado en Forestadent Ecuador</h3>
-                        <p class="text-xs text-emerald-800 mt-0.5">Ya ingresó a nuestra Torre de Control B2B. Pulsa el botón verde para confirmarlo directo por WhatsApp y agilizar el despacho.</p>
+                        <p class="text-xs text-emerald-800 mt-0.5">Ya ingresó a nuestra Torre de Control B2B. Pulsa el botón verde para confirmarlo directo por WhatsApp.</p>
                     </div>
                     <a href="https://wa.me/${waForesta}?text=${encodeURIComponent(pedidoEnviado.mensajeWa)}" target="_blank" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold px-5 py-3 rounded-xl shadow transition whitespace-nowrap">
                         📲 Confirmar por WhatsApp ahora
@@ -964,41 +876,32 @@ router.get('/mi-clinica/panel', verificarSesionClinica, async (req, res) => {
                 <div class="mb-6">
                     <span class="inline-block text-[10px] font-extrabold uppercase tracking-widest text-[#C5A059] bg-[#0B1120] px-3 py-1 rounded-full mb-2">Abastecimiento Directo B2B</span>
                     <h1 class="text-2xl font-extrabold text-slate-900">Pedir Insumos a Forestadent Ecuador</h1>
-                    <p class="text-xs text-slate-500 mt-0.5">Solicita brackets, arcos, tubos o accesorios alemanes desde aquí. Tu pedido entra directo a nuestra bandeja de despacho.</p>
+                    <p class="text-xs text-slate-500 mt-0.5">Solicita brackets, arcos, tubos o accesorios alemanes. Tu pedido entra directo a nuestra bandeja de despacho.</p>
                 </div>
-
                 ${alertaPedido}
-
                 <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-6">
                     <form action="/mi-clinica/pedir-insumos" method="POST" id="formPedidoForesta" class="space-y-4">
                         <datalist id="listaProductosForesta">${opcionesProductos}</datalist>
-
                         <div class="flex items-center justify-between">
                             <h2 class="text-sm font-extrabold text-slate-900">📦 Detalle de Productos Requeridos</h2>
                             <button type="button" onclick="agregarFilaInsumo()" class="bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold px-3.5 py-2 rounded-xl transition">➕ Agregar otra línea</button>
                         </div>
-
                         <div id="contenedorLineasInsumos" class="space-y-2.5">
                             <div class="grid grid-cols-12 gap-2 fila-insumo">
                                 <input type="number" name="cantidades[]" min="1" value="1" required class="col-span-3 sm:col-span-2 border border-slate-300 rounded-xl px-3 py-2.5 text-xs font-extrabold text-center" placeholder="Cant.">
                                 <input type="text" name="productos[]" list="listaProductosForesta" required class="col-span-9 sm:col-span-10 border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs" placeholder="Escribe SKU o producto (Ej: BioQuick FACE .022, Tubos FACE, Arcos iniciales...)">
                             </div>
                         </div>
-
                         <div>
                             <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Notas de entrega / dirección / urgencia (Opcional)</label>
-                            <textarea name="notas_pedido" rows="2" placeholder="Ej: Enviar a ${esc(c.direccion || c.ciudad || 'consultorio')} antes del viernes..." class="w-full border border-slate-300 rounded-xl p-3 text-xs outline-none focus:border-[#C5A059]"></textarea>
+                            <textarea name="notas_pedido" rows="2" placeholder="Ej: Enviar a ${esc(c.direccion || c.ciudad || 'consultorio')}..." class="w-full border border-slate-300 rounded-xl p-3 text-xs outline-none focus:border-[#C5A059]"></textarea>
                         </div>
-
                         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-100">
                             <p class="text-[11px] text-slate-500">Solicitante: <strong>${esc(nombreUsuarioActivo)}</strong> · ${esc(c.nombre)} (${esc(c.ciudad)})</p>
-                            <button type="submit" class="bg-[#0B1120] hover:bg-slate-800 text-[#C5A059] font-extrabold text-xs uppercase tracking-wider px-6 py-3 rounded-xl shadow transition">
-                                🚀 Enviar Pedido a Forestadent
-                            </button>
+                            <button type="submit" class="bg-[#0B1120] hover:bg-slate-800 text-[#C5A059] font-extrabold text-xs uppercase tracking-wider px-6 py-3 rounded-xl shadow transition">🚀 Enviar Pedido a Forestadent</button>
                         </div>
                     </form>
                 </div>
-
                 <script>
                     function agregarFilaInsumo() {
                         const cont = document.getElementById('contenedorLineasInsumos');
@@ -1009,11 +912,10 @@ router.get('/mi-clinica/panel', verificarSesionClinica, async (req, res) => {
                             '<button type="button" onclick="this.parentElement.remove()" class="col-span-1 bg-red-50 text-red-600 rounded-xl font-bold text-xs">✕</button>';
                         cont.appendChild(row);
                     }
-                </script>
-            `;
+                </script>`;
         }
 
-        // ---------- TAB 7: CONFIGURACIÓN Y LOGO (SOLO ADMIN) ----------
+        // --- TAB CONFIGURACIÓN ---
         if (tabActual === 'config' && esAdmin) {
             contenidoTab = `
                 <div class="mb-6">
@@ -1021,7 +923,6 @@ router.get('/mi-clinica/panel', verificarSesionClinica, async (req, res) => {
                     <h1 class="text-2xl font-extrabold text-slate-900">Personalizar mi Página Web, Logo e IA</h1>
                     <p class="text-xs text-slate-500 mt-0.5">Los cambios se reflejan al instante en tu página pública y en las respuestas del chatbot.</p>
                 </div>
-
                 <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-6">
                     <form action="/mi-clinica/guardar-config" method="POST" enctype="multipart/form-data" class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
                         <div class="md:col-span-2 bg-slate-50 border border-slate-200 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center gap-4">
@@ -1031,7 +932,7 @@ router.get('/mi-clinica/panel', verificarSesionClinica, async (req, res) => {
                                     : `<div class="h-16 w-16 rounded-xl bg-[#0B1120] text-[#C5A059] font-extrabold flex items-center justify-center text-xl">${esc((c.nombre || 'C').charAt(0).toUpperCase())}</div>`}
                             </div>
                             <div class="flex-1 w-full space-y-2">
-                                <label class="block text-[11px] font-extrabold text-slate-700 uppercase">Subir Logotipo de tu Consultorio o Clínica (JPG, PNG o WEBP · Máx. 5 MB)</label>
+                                <label class="block text-[11px] font-extrabold text-slate-700 uppercase">Subir Logotipo (JPG, PNG o WEBP · Máx. 5 MB)</label>
                                 <input type="file" name="logo_archivo" accept="image/*" class="w-full border border-slate-300 rounded-xl p-2 text-xs bg-white file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-[#0B1120] file:text-white">
                                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
                                     <input type="url" name="logo_url" value="${esc(c.logo_url)}" placeholder="O pega una URL externa de imagen (opcional)" class="flex-1 border border-slate-300 rounded-xl px-3 py-1.5 text-xs bg-white">
@@ -1039,62 +940,22 @@ router.get('/mi-clinica/panel', verificarSesionClinica, async (req, res) => {
                                 </div>
                             </div>
                         </div>
-
-                        <div>
-                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Nombre comercial</label>
-                            <input type="text" name="nombre" required value="${esc(c.nombre)}" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs font-semibold">
-                        </div>
-                        <div>
-                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Doctor / Responsable</label>
-                            <input type="text" name="responsable" value="${esc(c.responsable)}" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs">
-                        </div>
-                        <div>
-                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">WhatsApp de recepción</label>
-                            <input type="text" name="telefono_whatsapp" required value="${esc(c.telefono_whatsapp)}" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs font-mono">
-                        </div>
-                        <div>
-                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Ciudad</label>
-                            <input type="text" name="ciudad" value="${esc(c.ciudad)}" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs">
-                        </div>
-                        <div>
-                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Dirección del consultorio</label>
-                            <input type="text" name="direccion" value="${esc(c.direccion)}" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs">
-                        </div>
-                        <div>
-                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Texto visible de horarios</label>
-                            <input type="text" name="horarios" value="${esc(c.horarios)}" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs">
-                        </div>
-                        <div>
-                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Color Principal</label>
-                            <input type="color" name="color_primario" value="${esc(c.color_primario || '#0b1f38')}" class="w-full h-10 rounded-xl border border-slate-300 cursor-pointer">
-                        </div>
-                        <div>
-                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Color Acento</label>
-                            <input type="color" name="color_acento" value="${esc(c.color_acento || '#cda434')}" class="w-full h-10 rounded-xl border border-slate-300 cursor-pointer">
-                        </div>
-                        <div class="md:col-span-2">
-                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Servicios / Tratamientos (separados por coma)</label>
-                            <textarea name="servicios" rows="2" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs">${esc(c.servicios)}</textarea>
-                        </div>
-                        <div class="md:col-span-2">
-                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Mensaje de bienvenida del chat</label>
-                            <textarea name="mensaje_bienvenida" rows="2" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs">${esc(c.mensaje_bienvenida)}</textarea>
-                        </div>
-                        <div class="md:col-span-2">
-                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Instrucciones extra para tu IA (valoración, financiamiento, promociones)</label>
-                            <textarea name="instrucciones_ia" rows="3" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs">${esc(c.instrucciones_ia)}</textarea>
-                        </div>
-                        <div class="md:col-span-2 text-right pt-2">
-                            <button type="submit" class="bg-[#0B1120] hover:bg-slate-800 text-[#C5A059] font-extrabold text-xs uppercase tracking-wider px-6 py-3 rounded-xl shadow transition">💾 Guardar Configuración</button>
-                        </div>
+                        <div><label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Nombre comercial</label><input type="text" name="nombre" required value="${esc(c.nombre)}" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs font-semibold"></div>
+                        <div><label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Doctor / Responsable</label><input type="text" name="responsable" value="${esc(c.responsable)}" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs"></div>
+                        <div><label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">WhatsApp de recepción</label><input type="text" name="telefono_whatsapp" required value="${esc(c.telefono_whatsapp)}" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs font-mono"></div>
+                        <div><label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Ciudad</label><input type="text" name="ciudad" value="${esc(c.ciudad)}" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs"></div>
+                        <div><label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Dirección del consultorio</label><input type="text" name="direccion" value="${esc(c.direccion)}" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs"></div>
+                        <div><label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Texto visible de horarios</label><input type="text" name="horarios" value="${esc(c.horarios)}" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs"></div>
+                        <div><label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Color Principal</label><input type="color" name="color_primario" value="${esc(c.color_primario || '#0b1f38')}" class="w-full h-10 rounded-xl border border-slate-300 cursor-pointer"></div>
+                        <div><label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Color Acento</label><input type="color" name="color_acento" value="${esc(c.color_acento || '#cda434')}" class="w-full h-10 rounded-xl border border-slate-300 cursor-pointer"></div>
+                        <div class="md:col-span-2"><label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Servicios / Tratamientos (separados por coma)</label><textarea name="servicios" rows="2" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs">${esc(c.servicios)}</textarea></div>
+                        <div class="md:col-span-2"><label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Mensaje de bienvenida del chat</label><textarea name="mensaje_bienvenida" rows="2" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs">${esc(c.mensaje_bienvenida)}</textarea></div>
+                        <div class="md:col-span-2"><label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Instrucciones extra para tu IA</label><textarea name="instrucciones_ia" rows="3" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs">${esc(c.instrucciones_ia)}</textarea></div>
+                        <div class="md:col-span-2 text-right pt-2"><button type="submit" class="bg-[#0B1120] hover:bg-slate-800 text-[#C5A059] font-extrabold text-xs uppercase tracking-wider px-6 py-3 rounded-xl shadow transition">💾 Guardar Configuración</button></div>
                     </form>
-                </div>
-            `;
+                </div>`;
         }
 
-        // ==========================================
-        // RENDER CON BARRA LATERAL EJECUTIVA
-        // ==========================================
         const navItemCls = (tabKey) => tabActual === tabKey
             ? 'flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-[#C5A059] text-[#0B1120] font-extrabold shadow-md transition'
             : 'flex items-center justify-between px-3.5 py-2.5 rounded-xl text-slate-300 hover:bg-white/10 hover:text-white font-semibold transition';
@@ -1114,7 +975,6 @@ router.get('/mi-clinica/panel', verificarSesionClinica, async (req, res) => {
             </style>
         </head>
         <body class="min-h-screen text-slate-900">
-            <!-- Barra móvil -->
             <header class="lg:hidden fixed top-0 left-0 right-0 bg-[#0B1120] text-white px-4 py-3 flex items-center justify-between border-b-2 border-[#C5A059] z-40 shadow-lg">
                 <div class="truncate">
                     <p class="text-xs font-extrabold truncate">${esc(c.nombre)}</p>
@@ -1128,7 +988,6 @@ router.get('/mi-clinica/panel', verificarSesionClinica, async (req, res) => {
 
             <div id="bdClinica" onclick="toggleSbClinica()" class="fixed inset-0 bg-slate-950/60 z-40 hidden lg:hidden"></div>
 
-            <!-- Barra Lateral -->
             <aside id="sbClinica" class="fixed top-0 left-0 h-screen w-64 bg-[#0B1120] text-white border-r border-white/10 z-50 flex flex-col justify-between transform -translate-x-full lg:translate-x-0 transition-transform duration-200 shadow-2xl">
                 <div class="p-4 border-b border-white/10">
                     <div class="flex items-center gap-3 mb-2">
@@ -1154,5 +1013,407 @@ router.get('/mi-clinica/panel', verificarSesionClinica, async (req, res) => {
                     <a href="/mi-clinica/panel?tab=horario" class="${navItemCls('horario')}">
                         <span class="flex items-center gap-2.5"><span>🕒</span><span>Horarios y Bloqueos</span></span>
                     </a>
-                    ${esAdmin ? `
-                    <a href="/mi-clinica/panel?tab=doct
+                    ${esAdmin ? `<a href="/mi-clinica/panel?tab=doctores" class="${navItemCls('doctores')}"><span class="flex items-center gap-2.5"><span>🦷</span><span>Doctores / Sillones</span></span></a>` : ''}
+
+                    <p class="px-3 pt-4 pb-1 text-[10px] font-extrabold uppercase tracking-widest text-slate-400">Crecimiento & B2B</p>
+                    <a href="/mi-clinica/panel?tab=qr" class="${navItemCls('qr')}">
+                        <span class="flex items-center gap-2.5"><span>📲</span><span>Kit QR & Enlace</span></span>
+                    </a>
+                    <a href="/mi-clinica/panel?tab=insumos" class="${navItemCls('insumos')}">
+                        <span class="flex items-center gap-2.5"><span>📦</span><span>Pedir a Forestadent</span></span>
+                    </a>
+                    ${esAdmin ? `<a href="/mi-clinica/panel?tab=config" class="${navItemCls('config')}"><span class="flex items-center gap-2.5"><span>⚙️</span><span>Web, Logo e IA</span></span></a>` : ''}
+                </nav>
+
+                <div class="p-4 border-t border-white/10 bg-black/25 space-y-2.5 text-xs">
+                    <div class="flex items-center justify-between px-1">
+                        <span class="text-[11px] font-bold text-slate-300 truncate">${esc(nombreUsuarioActivo)}</span>
+                        <a href="${esc(urlPublica)}" target="_blank" class="text-[11px] font-bold text-[#C5A059] hover:underline">Web ↗</a>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <a href="/mi-clinica/cambiar-clave" class="text-center py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-[11px] transition">🔑 Clave</a>
+                        <a href="/mi-clinica/logout" onclick="return confirm('¿Cerrar sesión?');" class="text-center py-2 rounded-xl bg-red-500/20 hover:bg-red-600 text-red-200 hover:text-white font-bold text-[11px] border border-red-500/30 transition">🚪 Salir</a>
+                    </div>
+                </div>
+            </aside>
+
+            <main class="max-w-7xl mx-auto">
+                ${avisoSuperior}
+                ${contenidoTab}
+            </main>
+
+            <script>
+                function toggleSbClinica() {
+                    const sb = document.getElementById('sbClinica');
+                    const bd = document.getElementById('bdClinica');
+                    const oculto = sb.classList.contains('-translate-x-full');
+                    sb.classList.toggle('-translate-x-full', !oculto);
+                    bd.classList.toggle('hidden', !oculto);
+                }
+            </script>
+        </body>
+        </html>`);
+    } catch (error) {
+        console.error('❌ Error en /mi-clinica/panel:', error);
+        res.status(500).send('Error cargando tu panel.');
+    }
+});
+
+// ==========================================
+// 6. ACCIONES DE AGENDA, CITAS, HORARIOS Y BLOQUEOS
+// ==========================================
+router.post('/mi-clinica/cita/crear', verificarSesionClinica, async (req, res) => {
+    try {
+        const doctorId = req.rolClinica === 'doctor' ? req.doctorActual._id : req.body.doctor_id;
+        const resultado = await agendarCitaPendiente({
+            clinica: req.clinica,
+            doctorId,
+            pacienteNombre: req.body.paciente_nombre,
+            pacienteTelefono: normalizarTelefonoEC(req.body.paciente_telefono),
+            fecha: req.body.fecha,
+            horaInicio: req.body.hora_inicio,
+            motivo: req.body.motivo || 'Cita agendada manualmente',
+            origen: 'manual'
+        });
+
+        if (!resultado.ok) {
+            req.session.alertaPanelClinica = { tipo: 'error', texto: resultado.error };
+            return res.redirect('/mi-clinica/panel?tab=agenda');
+        }
+
+        resultado.cita.estado = 'confirmada';
+        await resultado.cita.save();
+        req.session.alertaPanelClinica = {
+            tipo: 'ok',
+            texto: `✅ Cita agendada para ${resultado.cita.paciente_nombre} el ${formatearFechaBonita(resultado.cita.fecha)} a las ${resultado.cita.hora_inicio}.`
+        };
+        res.redirect('/mi-clinica/panel?tab=agenda');
+    } catch (error) {
+        req.session.alertaPanelClinica = { tipo: 'error', texto: 'No se pudo crear la cita.' };
+        res.redirect('/mi-clinica/panel?tab=agenda');
+    }
+});
+
+router.post('/mi-clinica/cita/:id/estado', verificarSesionClinica, async (req, res) => {
+    try {
+        const validos = ['pendiente_confirmacion', 'confirmada', 'atendida', 'cancelada'];
+        if (!validos.includes(req.body.estado)) return res.redirect('/mi-clinica/panel?tab=agenda');
+
+        const filtro = { _id: req.params.id, clinica_id: req.clinica._id };
+        if (req.rolClinica === 'doctor') filtro.doctor_id = req.doctorActual._id;
+
+        await CitaClinica.findOneAndUpdate(filtro, { estado: req.body.estado });
+        req.session.alertaPanelClinica = {
+            tipo: 'ok',
+            texto: req.body.estado === 'cancelada'
+                ? '✅ Cita cancelada. El horario quedó liberado automáticamente en tu Asistente IA.'
+                : '✅ Estado de la cita actualizado.'
+        };
+        res.redirect('/mi-clinica/panel?tab=agenda');
+    } catch (e) {
+        res.redirect('/mi-clinica/panel?tab=agenda');
+    }
+});
+
+router.post('/mi-clinica/horario/guardar', verificarSesionClinica, async (req, res) => {
+    try {
+        const targetId = req.rolClinica === 'doctor' ? req.doctorActual._id : req.body.doctor_id;
+        let dias = req.body.dias_laborales || [];
+        if (!Array.isArray(dias)) dias = [dias];
+        const diasNum = dias.map(Number).filter(n => n >= 0 && n <= 6);
+
+        await DoctorClinica.findOneAndUpdate(
+            { _id: targetId, clinica_id: req.clinica._id },
+            {
+                dias_laborales: diasNum.length ? diasNum : [1, 2, 3, 4, 5],
+                hora_inicio: req.body.hora_inicio || '09:00',
+                hora_fin: req.body.hora_fin || '18:00',
+                almuerzo_inicio: req.body.almuerzo_inicio || '13:00',
+                almuerzo_fin: req.body.almuerzo_fin || '14:00',
+                duracion_cita_min: Number(req.body.duracion_cita_min || 45)
+            }
+        );
+
+        req.session.alertaPanelClinica = { tipo: 'ok', texto: '✅ Horario actualizado. Tu Asistente IA ya calcula cupos con esta jornada.' };
+        res.redirect(`/mi-clinica/panel?tab=horario&doc_horario=${targetId}`);
+    } catch (e) {
+        req.session.alertaPanelClinica = { tipo: 'error', texto: 'Error guardando el horario.' };
+        res.redirect('/mi-clinica/panel?tab=horario');
+    }
+});
+
+router.post('/mi-clinica/bloqueo/crear', verificarSesionClinica, async (req, res) => {
+    try {
+        const targetId = req.rolClinica === 'doctor' ? req.doctorActual._id : req.body.doctor_id;
+        const todoElDia = req.body.todo_el_dia === '1';
+        await new BloqueoAgenda({
+            clinica_id: req.clinica._id,
+            doctor_id: targetId,
+            fecha: req.body.fecha,
+            todo_el_dia: todoElDia,
+            hora_inicio: todoElDia ? '00:00' : (req.body.hora_inicio || '09:00'),
+            hora_fin: todoElDia ? '23:59' : (req.body.hora_fin || '13:00'),
+            motivo: (req.body.motivo || 'Horario bloqueado').trim()
+        }).save();
+
+        req.session.alertaPanelClinica = { tipo: 'ok', texto: '✅ Bloqueo guardado en tu agenda.' };
+        res.redirect(`/mi-clinica/panel?tab=horario&doc_horario=${targetId}`);
+    } catch (e) {
+        res.redirect('/mi-clinica/panel?tab=horario');
+    }
+});
+
+router.post('/mi-clinica/bloqueo/:id/eliminar', verificarSesionClinica, async (req, res) => {
+    try {
+        const filtro = { _id: req.params.id, clinica_id: req.clinica._id };
+        if (req.rolClinica === 'doctor') filtro.doctor_id = req.doctorActual._id;
+        await BloqueoAgenda.findOneAndDelete(filtro);
+        res.redirect(`/mi-clinica/panel?tab=horario&doc_horario=${req.body.doc_horario || ''}`);
+    } catch (e) {
+        res.redirect('/mi-clinica/panel?tab=horario');
+    }
+});
+
+// ==========================================
+// 7. PACIENTES, DOCTORES, PEDIDOS B2B Y CONFIGURACIÓN
+// ==========================================
+router.post('/mi-clinica/paciente/crear', verificarSesionClinica, async (req, res) => {
+    try {
+        const nombre = (req.body.nombre || '').trim();
+        const telefono = normalizarTelefonoEC(req.body.telefono);
+        if (!nombre || telefono.length < 7) {
+            req.session.alertaPanelClinica = { tipo: 'error', texto: 'Ingresa nombre y WhatsApp válido.' };
+            return res.redirect('/mi-clinica/panel?tab=pacientes');
+        }
+
+        await new PacienteClinica({
+            clinica_id: req.clinica._id,
+            clinica_slug: req.clinica.slug,
+            doctor_id: req.rolClinica === 'doctor' ? req.doctorActual._id : null,
+            nombre,
+            telefono,
+            canal: 'manual',
+            motivo: (req.body.motivo || 'Registrado manualmente').trim()
+        }).save();
+
+        req.session.alertaPanelClinica = { tipo: 'ok', texto: `✅ Paciente ${nombre} agregado a tu base.` };
+        res.redirect('/mi-clinica/panel?tab=pacientes');
+    } catch (e) {
+        res.redirect('/mi-clinica/panel?tab=pacientes');
+    }
+});
+
+router.post('/mi-clinica/paciente/:id/actualizar', verificarSesionClinica, async (req, res) => {
+    try {
+        const validos = ['nuevo', 'contactado', 'agendado', 'descartado'];
+        const update = {};
+        if (validos.includes(req.body.estado)) update.estado = req.body.estado;
+        if (typeof req.body.notas === 'string') update.notas = req.body.notas.trim();
+
+        await PacienteClinica.findOneAndUpdate(
+            { _id: req.params.id, clinica_id: req.clinica._id },
+            { $set: update }
+        );
+        res.redirect('/mi-clinica/panel?tab=pacientes');
+    } catch (e) {
+        res.redirect('/mi-clinica/panel?tab=pacientes');
+    }
+});
+
+router.post('/mi-clinica/doctores/crear', verificarSesionClinica, soloAdminClinica, async (req, res) => {
+    try {
+        const nombre = (req.body.nombre || '').trim();
+        if (!nombre) return res.redirect('/mi-clinica/panel?tab=doctores');
+
+        const baseUser = crearUsuarioLimpio(req.body.usuario_acceso || `${nombre}.${req.clinica.slug.slice(0, 8)}`);
+        let usuarioFinal = baseUser;
+        let cont = 2;
+        while (await DoctorClinica.findOne({ usuario_acceso: usuarioFinal }) || await Clinica.findOne({ usuario_acceso: usuarioFinal })) {
+            usuarioFinal = `${baseUser}${cont++}`;
+        }
+
+        const passwordTemp = generarPasswordTemporal();
+        const telefono = normalizarTelefonoEC(req.body.telefono_whatsapp);
+        const sillon = (req.body.sillon || 'Sillón').trim();
+
+        await new DoctorClinica({
+            clinica_id: req.clinica._id,
+            nombre,
+            especialidad: (req.body.especialidad || 'Ortodoncia').trim(),
+            sillon,
+            telefono_whatsapp: telefono,
+            usuario_acceso: usuarioFinal,
+            password_hash: hashPassword(passwordTemp),
+            debe_cambiar_password: true,
+            activo: true
+        }).save();
+
+        const urlLogin = `${obtenerUrlBase(req)}/mi-clinica/login`;
+        req.session.ultimaCredencialDoctor = {
+            nombre,
+            sillon,
+            telefono,
+            usuario: usuarioFinal,
+            passwordTemp,
+            mensajeWa: `¡Hola ${nombre}! Ya activamos tu mini-panel de agenda en *${req.clinica.nombre}* (${sillon}).\n\n🔐 Ingreso: ${urlLogin}\n👤 Usuario: ${usuarioFinal}\n🔑 Clave temporal: ${passwordTemp}\n\nAl entrar te pedirá crear tu contraseña personal.`
+        };
+        res.redirect('/mi-clinica/panel?tab=doctores');
+    } catch (e) {
+        req.session.alertaPanelClinica = { tipo: 'error', texto: 'No se pudo crear el doctor.' };
+        res.redirect('/mi-clinica/panel?tab=doctores');
+    }
+});
+
+router.post('/mi-clinica/doctores/:id/estado', verificarSesionClinica, soloAdminClinica, async (req, res) => {
+    try {
+        const doc = await DoctorClinica.findOne({ _id: req.params.id, clinica_id: req.clinica._id });
+        if (doc) {
+            doc.activo = !doc.activo;
+            await doc.save();
+        }
+        res.redirect('/mi-clinica/panel?tab=doctores');
+    } catch (e) { res.redirect('/mi-clinica/panel?tab=doctores'); }
+});
+
+router.post('/mi-clinica/doctores/:id/reset-clave', verificarSesionClinica, soloAdminClinica, async (req, res) => {
+    try {
+        const doc = await DoctorClinica.findOne({ _id: req.params.id, clinica_id: req.clinica._id });
+        if (doc) {
+            const passwordTemp = generarPasswordTemporal();
+            doc.password_hash = hashPassword(passwordTemp);
+            doc.debe_cambiar_password = true;
+            await doc.save();
+            const urlLogin = `${obtenerUrlBase(req)}/mi-clinica/login`;
+            req.session.ultimaCredencialDoctor = {
+                nombre: doc.nombre,
+                sillon: doc.sillon,
+                telefono: doc.telefono_whatsapp,
+                usuario: doc.usuario_acceso,
+                passwordTemp,
+                mensajeWa: `Hola ${doc.nombre}, tu nueva contraseña temporal para tu agenda en *${req.clinica.nombre}*:\n\n🔐 ${urlLogin}\n👤 Usuario: ${doc.usuario_acceso}\n🔑 Clave temporal: ${passwordTemp}`
+            };
+        }
+        res.redirect('/mi-clinica/panel?tab=doctores');
+    } catch (e) { res.redirect('/mi-clinica/panel?tab=doctores'); }
+});
+
+router.post('/mi-clinica/doctores/:id/eliminar', verificarSesionClinica, soloAdminClinica, async (req, res) => {
+    try {
+        const total = await DoctorClinica.countDocuments({ clinica_id: req.clinica._id });
+        if (total > 1) {
+            await DoctorClinica.findOneAndDelete({ _id: req.params.id, clinica_id: req.clinica._id });
+        }
+        res.redirect('/mi-clinica/panel?tab=doctores');
+    } catch (e) { res.redirect('/mi-clinica/panel?tab=doctores'); }
+});
+
+router.post('/mi-clinica/pedir-insumos', verificarSesionClinica, async (req, res) => {
+    try {
+        let cantidades = req.body.cantidades || [];
+        let productos = req.body.productos || [];
+        if (!Array.isArray(cantidades)) cantidades = [cantidades];
+        if (!Array.isArray(productos)) productos = [productos];
+
+        const items = [];
+        for (let i = 0; i < productos.length; i++) {
+            const prod = String(productos[i] || '').trim();
+            const cant = Math.max(1, Number(cantidades[i] || 1));
+            if (prod) items.push({ cantidad: cant, producto: prod });
+        }
+
+        if (items.length === 0) {
+            req.session.alertaPanelClinica = { tipo: 'error', texto: 'Agrega al menos un producto para enviar tu pedido.' };
+            return res.redirect('/mi-clinica/panel?tab=insumos');
+        }
+
+        const notas = String(req.body.notas_pedido || '').trim();
+        if (notas) {
+            items.push({ cantidad: 1, producto: `NOTA DE ENTREGA: ${notas}` });
+        }
+
+        const solicitante = req.rolClinica === 'doctor'
+            ? `${req.doctorActual.nombre} (${req.clinica.nombre})`
+            : `${req.clinica.responsable || req.clinica.nombre} (${req.clinica.nombre})`;
+        const telefonoSolicitante = (req.rolClinica === 'doctor' && req.doctorActual.telefono_whatsapp)
+            ? req.doctorActual.telefono_whatsapp
+            : req.clinica.telefono_whatsapp;
+
+        await new Solicitud({
+            telefono_cliente: normalizarTelefonoEC(telefonoSolicitante),
+            nombre_cliente: solicitante,
+            tipo_solicitud: 'pedido',
+            contenido_texto: JSON.stringify(items),
+            estado_atencion: 'pendiente'
+        }).save();
+
+        const resumenLineas = items.map(it => `• ${it.cantidad}x ${it.producto}`).join('\n');
+        req.session.ultimoPedidoForestadent = {
+            mensajeWa: `🦷 *Nuevo Pedido desde Panel Aliado*\n\n*Solicitante:* ${solicitante}\n*Ciudad:* ${req.clinica.ciudad || 'Ecuador'}\n\n*Detalle:*\n${resumenLineas}`
+        };
+
+        res.redirect('/mi-clinica/panel?tab=insumos');
+    } catch (error) {
+        console.error('❌ Error registrando pedido a Forestadent:', error);
+        req.session.alertaPanelClinica = { tipo: 'error', texto: 'No se pudo enviar el pedido.' };
+        res.redirect('/mi-clinica/panel?tab=insumos');
+    }
+});
+
+router.post('/mi-clinica/guardar-config', verificarSesionClinica, soloAdminClinica, manejarSubidaImagen('logo_archivo'), async (req, res) => {
+    try {
+        const c = req.clinica;
+        c.nombre = (req.body.nombre || c.nombre).trim();
+        c.responsable = (req.body.responsable || '').trim();
+        c.telefono_whatsapp = normalizarTelefonoEC(req.body.telefono_whatsapp || c.telefono_whatsapp);
+        c.ciudad = (req.body.ciudad || '').trim();
+        c.direccion = (req.body.direccion || '').trim();
+        c.horarios = (req.body.horarios || '').trim();
+        c.color_primario = (req.body.color_primario || '#0b1f38').trim();
+        c.color_acento = (req.body.color_acento || '#cda434').trim();
+        c.servicios = (req.body.servicios || '').trim();
+        c.mensaje_bienvenida = (req.body.mensaje_bienvenida || '').trim();
+        c.instrucciones_ia = (req.body.instrucciones_ia || '').trim();
+
+        let mensajeOk = '✅ Configuración guardada. Tu página web, logo y Asistente IA ya están actualizados.';
+
+        if (req.errorSubida) {
+            await c.save();
+            req.session.alertaPanelClinica = { tipo: 'error', texto: req.errorSubida };
+            return res.redirect('/mi-clinica/panel?tab=config');
+        }
+
+        if (req.body.eliminar_logo === '1') {
+            if (c.logo_public_id) await eliminarImagenCloudinary(c.logo_public_id);
+            c.logo_url = '';
+            c.logo_public_id = '';
+        } else if (req.file && req.file.buffer) {
+            if (cloudinaryEstaConfigurado()) {
+                const subido = await subirImagenCloudinary(req.file.buffer, 'forestadent_logos', 600);
+                if (c.logo_public_id) await eliminarImagenCloudinary(c.logo_public_id);
+                c.logo_url = subido.url;
+                c.logo_public_id = subido.public_id;
+            } else {
+                mensajeOk = '✅ Datos guardados. La subida de archivo de logo se activará cuando CLOUDINARY_URL esté configurada en Render.';
+            }
+        } else if (typeof req.body.logo_url === 'string') {
+            const nuevaUrl = req.body.logo_url.trim();
+            if (nuevaUrl !== c.logo_url) {
+                if (c.logo_public_id) {
+                    await eliminarImagenCloudinary(c.logo_public_id);
+                    c.logo_public_id = '';
+                }
+                c.logo_url = nuevaUrl;
+            }
+        }
+
+        await c.save();
+        req.session.alertaPanelClinica = { tipo: 'ok', texto: mensajeOk };
+        res.redirect('/mi-clinica/panel?tab=config');
+    } catch (error) {
+        console.error('❌ Error guardando configuración clínica:', error);
+        req.session.alertaPanelClinica = { tipo: 'error', texto: 'No se pudo guardar la configuración.' };
+        res.redirect('/mi-clinica/panel?tab=config');
+    }
+});
+
+module.exports = router;
