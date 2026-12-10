@@ -35,12 +35,14 @@ const usuarioSchema = new mongoose.Schema({
     ciudad: { type: String, default: 'Quito' },
     direccion: { type: String, default: '' },
     especialidad: { type: String, default: 'Ortodoncia' },
+    institucion: { type: String, default: '' },
     cumpleanos: { type: String, default: '' },
     estado_conversacion: { type: String, default: 'inicio' },
     tipo_establecimiento: { type: String, default: 'consultorio' },
-    etiquetas: { type: String, default: '' }, 
+    etiquetas: { type: String, default: '' },
     notas: { type: String, default: '' },
     ultima_campana: { type: String, default: '' },
+    ultima_interaccion: { type: Date, default: Date.now },
     fecha_registro: { type: Date, default: Date.now }
 });
 const Usuario = mongoose.model('Usuario', usuarioSchema);
@@ -49,7 +51,7 @@ const Usuario = mongoose.model('Usuario', usuarioSchema);
 const solicitudSchema = new mongoose.Schema({
     telefono_cliente: String,
     nombre_cliente: String,
-    tipo_solicitud: String, // 'pedido', 'cotizacion', 'validacion_pago'
+    tipo_solicitud: String, // 'pedido', 'cotizacion', 'validacion_pago', 'contacto'
     contenido_texto: String,
     estado_atencion: { type: String, default: 'pendiente' }, // 'pendiente', 'despachado', 'pago_aprobado'
     id_campana_relacionada: { type: String, default: null },
@@ -67,9 +69,9 @@ const productoSchema = new mongoose.Schema({
     descripcion: { type: String, default: '' },
     imagen_url: { type: String, default: '' },
     imagen_public_id: { type: String, default: '' },
-    stock_actual: { type: Number, default: 0 }, 
-    stock_seguridad: { type: Number, default: 10 }, 
-    lead_time_dias: { type: Number, default: 30 } 
+    stock_actual: { type: Number, default: 0 },
+    stock_seguridad: { type: Number, default: 10 },
+    lead_time_dias: { type: Number, default: 30 }
 });
 const Producto = mongoose.model('Producto', productoSchema);
 
@@ -130,33 +132,95 @@ const clinicaSchema = new mongoose.Schema({
     servicios: { type: String, default: 'Ortodoncia convencional, Autoligado estético y metálico, Alineadores invisibles, Valoración inicial' },
     mensaje_bienvenida: { type: String, default: '¡Hola! Soy el asistente virtual del consultorio. Déjame tus datos para ayudarte con información de tratamientos y agendar tu valoración.' },
     instrucciones_ia: { type: String, default: '' },
-    // Credenciales de acceso privado del doctor/clínica
     usuario_acceso: { type: String, required: true, unique: true, lowercase: true, trim: true },
     password_hash: { type: String, required: true },
     debe_cambiar_password: { type: Boolean, default: true },
     activo: { type: Boolean, default: true },
-    // Espacios reservados para Fase 3B (WhatsApp Cloud API propia opcional)
     whatsapp_api_phone_id: { type: String, default: '' },
     whatsapp_api_token: { type: String, default: '' },
     fecha_creacion: { type: Date, default: Date.now }
 });
 const Clinica = mongoose.model('Clinica', clinicaSchema);
 
-// 7. MULTI-TENANT: PACIENTES CAPTURADOS POR CADA CLÍNICA (AISLADOS DE TU CRM B2B)
+// 7. MULTI-TENANT: DOCTORES / SILLONES DENTRO DE CADA CLÍNICA
+const doctorClinicaSchema = new mongoose.Schema({
+    clinica_id: { type: mongoose.Schema.Types.ObjectId, ref: 'Clinica', required: true, index: true },
+    nombre: { type: String, required: true, trim: true },
+    especialidad: { type: String, default: 'Ortodoncia' },
+    sillon: { type: String, default: 'Sillón 1' },
+    telefono_whatsapp: { type: String, default: '' },
+    usuario_acceso: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    password_hash: { type: String, required: true },
+    debe_cambiar_password: { type: Boolean, default: true },
+    activo: { type: Boolean, default: true },
+    es_principal: { type: Boolean, default: false },
+    // Configuración de Agenda por Doctor / Sillón (Hora Ecuador UTC-5)
+    dias_laborales: { type: [Number], default: [1, 2, 3, 4, 5] }, // 0=Dom, 1=Lun ... 6=Sáb
+    hora_inicio: { type: String, default: '09:00' },
+    hora_fin: { type: String, default: '18:00' },
+    almuerzo_inicio: { type: String, default: '13:00' },
+    almuerzo_fin: { type: String, default: '14:00' },
+    duracion_cita_min: { type: Number, default: 45 },
+    fecha_creacion: { type: Date, default: Date.now }
+});
+const DoctorClinica = mongoose.model('DoctorClinica', doctorClinicaSchema);
+
+// 8. MULTI-TENANT: PACIENTES CAPTURADOS POR CADA CLÍNICA (CON HISTORIAL DE CHAT)
+const mensajeChatSchema = new mongoose.Schema({
+    rol: { type: String, enum: ['usuario', 'asistente'], required: true },
+    texto: { type: String, required: true },
+    fecha: { type: Date, default: Date.now }
+}, { _id: false });
+
 const pacienteClinicaSchema = new mongoose.Schema({
     clinica_id: { type: mongoose.Schema.Types.ObjectId, ref: 'Clinica', required: true, index: true },
     clinica_slug: { type: String, required: true, index: true },
+    doctor_id: { type: mongoose.Schema.Types.ObjectId, ref: 'DoctorClinica', default: null, index: true },
     nombre: { type: String, required: true, trim: true },
-    telefono: { type: String, required: true, trim: true },
+    telefono: { type: String, required: true, trim: true, index: true },
+    canal: { type: String, default: 'web_ia' }, // 'web_ia', 'whatsapp_api', 'manual'
     motivo: { type: String, default: '' },
     resumen_ia: { type: String, default: '' },
     estado: { type: String, default: 'nuevo' }, // 'nuevo', 'contactado', 'agendado', 'descartado'
     notas: { type: String, default: '' },
+    mensajes: { type: [mensajeChatSchema], default: [] },
+    ultima_interaccion: { type: Date, default: Date.now },
     fecha: { type: Date, default: Date.now }
 });
 const PacienteClinica = mongoose.model('PacienteClinica', pacienteClinicaSchema);
 
-// 8. BI & LOGÍSTICA: HISTORIAL DE VENTAS IMPORTADAS DESDE QUICKBOOKS
+// 9. MULTI-TENANT: CITAS AGENDADAS POR SILLÓN (ESTADO INICIAL PENDIENTE DE CONFIRMACIÓN)
+const citaClinicaSchema = new mongoose.Schema({
+    clinica_id: { type: mongoose.Schema.Types.ObjectId, ref: 'Clinica', required: true, index: true },
+    doctor_id: { type: mongoose.Schema.Types.ObjectId, ref: 'DoctorClinica', required: true, index: true },
+    paciente_id: { type: mongoose.Schema.Types.ObjectId, ref: 'PacienteClinica', default: null },
+    paciente_nombre: { type: String, required: true, trim: true },
+    paciente_telefono: { type: String, required: true, trim: true },
+    fecha: { type: String, required: true, index: true }, // 'YYYY-MM-DD' hora Ecuador
+    hora_inicio: { type: String, required: true }, // 'HH:MM'
+    hora_fin: { type: String, required: true }, // 'HH:MM'
+    motivo: { type: String, default: 'Valoración inicial' },
+    estado: { type: String, default: 'pendiente_confirmacion', index: true }, // 'pendiente_confirmacion', 'confirmada', 'atendida', 'cancelada'
+    origen: { type: String, default: 'web_ia' }, // 'web_ia', 'whatsapp_api', 'manual'
+    notas: { type: String, default: '' },
+    fecha_creacion: { type: Date, default: Date.now }
+});
+const CitaClinica = mongoose.model('CitaClinica', citaClinicaSchema);
+
+// 10. MULTI-TENANT: BLOQUEOS MANUALES DE AGENDA POR DOCTOR / SILLÓN
+const bloqueoAgendaSchema = new mongoose.Schema({
+    clinica_id: { type: mongoose.Schema.Types.ObjectId, ref: 'Clinica', required: true, index: true },
+    doctor_id: { type: mongoose.Schema.Types.ObjectId, ref: 'DoctorClinica', required: true, index: true },
+    fecha: { type: String, required: true, index: true }, // 'YYYY-MM-DD'
+    todo_el_dia: { type: Boolean, default: true },
+    hora_inicio: { type: String, default: '00:00' },
+    hora_fin: { type: String, default: '23:59' },
+    motivo: { type: String, default: 'Horario bloqueado' },
+    fecha_creacion: { type: Date, default: Date.now }
+});
+const BloqueoAgenda = mongoose.model('BloqueoAgenda', bloqueoAgendaSchema);
+
+// 11. BI & LOGÍSTICA: HISTORIAL DE VENTAS IMPORTADAS DESDE QUICKBOOKS
 const ventaHistoricaSchema = new mongoose.Schema({
     hash_unico: { type: String, required: true, unique: true, index: true },
     seccion: { type: String, default: 'Inventory' },
@@ -190,7 +254,10 @@ module.exports = {
     Campana,
     Ticket,
     Clinica,
+    DoctorClinica,
     PacienteClinica,
+    CitaClinica,
+    BloqueoAgenda,
     VentaHistorica,
     inicializarCatalogo,
     hashPassword,

@@ -2,7 +2,10 @@ const express = require('express');
 const router = express.Router();
 const {
     Clinica,
+    DoctorClinica,
     PacienteClinica,
+    CitaClinica,
+    BloqueoAgenda,
     Solicitud,
     hashPassword,
     generarPasswordTemporal
@@ -14,6 +17,7 @@ const {
     subirImagenCloudinary,
     eliminarImagenCloudinary
 } = require('../utilidades/cloudinary');
+const { asegurarDoctorPrincipal } = require('../utilidades/agenda');
 
 function esc(str) {
     return String(str || '')
@@ -76,7 +80,7 @@ async function intentarEnviarWhatsAppMeta(telefono, texto) {
 }
 
 function armarMensajeCredenciales({ nombre, responsable, urlPublica, urlLogin, usuario, passwordTemp }) {
-    return `¡Hola ${responsable || nombre}! 🎉\n\nBienvenido al *Ecosistema IA para Clientes Aliados de Forestadent Ecuador*.\n\nYa activamos tu cuenta para *${nombre}*:\n\n🌐 *Tu Página Pública con Asistente IA:*\n${urlPublica}\n\n🔐 *Tu Panel Privado (Pacientes, Logo y Configuración):*\n${urlLogin}\n\n👤 *Usuario:* ${usuario}\n🔑 *Contraseña temporal:* ${passwordTemp}\n\n⚠️ Por seguridad, al ingresar por primera vez el sistema te pedirá crear tu contraseña definitiva. Luego podrás subir tu propio logo y personalizar tus servicios.\n\n¡Éxitos con tu nuevo asistente inteligente!`;
+    return `¡Hola ${responsable || nombre}! 🎉\n\nBienvenido al *Ecosistema IA para Clientes Aliados de Forestadent Ecuador*.\n\nYa activamos tu cuenta para *${nombre}*:\n\n🌐 *Tu Página Pública con Asistente IA y Agenda:*\n${urlPublica}\n\n🔐 *Tu Panel Privado (Agenda Multi-Sillón, Pacientes, QR y Logo):*\n${urlLogin}\n\n👤 *Usuario Admin:* ${usuario}\n🔑 *Contraseña temporal:* ${passwordTemp}\n\n⚠️ Por seguridad, al ingresar por primera vez el sistema te pedirá crear tu contraseña definitiva. Luego podrás configurar tus horarios, agregar otros doctores/sillones y subir tu logo.\n\n¡Éxitos con tu nuevo asistente inteligente!`;
 }
 
 // ==========================================
@@ -84,13 +88,16 @@ function armarMensajeCredenciales({ nombre, responsable, urlPublica, urlLogin, u
 // ==========================================
 router.get('/admin/clinicas', async (req, res) => {
     try {
-        const [clinicas, solicitudesPendientes, conteosPacientes] = await Promise.all([
+        const [clinicas, solicitudesPendientes, conteosPacientes, conteosDoctores] = await Promise.all([
             Clinica.find().sort({ fecha_creacion: -1 }).lean(),
             Solicitud.find({
                 contenido_texto: /SOLICITUD PANEL IA/i,
                 estado_atencion: { $ne: 'atendido' }
             }).sort({ fecha: -1 }).limit(20).lean(),
             PacienteClinica.aggregate([
+                { $group: { _id: '$clinica_id', total: { $sum: 1 } } }
+            ]),
+            DoctorClinica.aggregate([
                 { $group: { _id: '$clinica_id', total: { $sum: 1 } } }
             ])
         ]);
@@ -100,6 +107,11 @@ router.get('/admin/clinicas', async (req, res) => {
         conteosPacientes.forEach(item => {
             mapaPacientes[String(item._id)] = item.total;
             totalPacientesRed += item.total;
+        });
+
+        const mapaDoctores = {};
+        conteosDoctores.forEach(item => {
+            mapaDoctores[String(item._id)] = item.total;
         });
 
         const baseUrl = obtenerUrlBase(req);
@@ -128,7 +140,7 @@ router.get('/admin/clinicas', async (req, res) => {
                 </div>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs bg-white p-4 rounded-xl border border-emerald-200">
-                <div><span class="text-slate-400 font-bold block uppercase text-[10px]">Usuario</span><span class="font-mono font-extrabold text-sm text-slate-900">${esc(alertaCredenciales.usuario)}</span></div>
+                <div><span class="text-slate-400 font-bold block uppercase text-[10px]">Usuario Admin</span><span class="font-mono font-extrabold text-sm text-slate-900">${esc(alertaCredenciales.usuario)}</span></div>
                 <div><span class="text-slate-400 font-bold block uppercase text-[10px]">Clave Temporal</span><span class="font-mono font-extrabold text-sm text-emerald-700">${esc(alertaCredenciales.passwordTemp)}</span></div>
                 <div><span class="text-slate-400 font-bold block uppercase text-[10px]">Web Pública IA</span><a href="${esc(alertaCredenciales.urlPublica)}" target="_blank" class="text-sky-700 underline font-semibold break-all">${esc(alertaCredenciales.urlPublica)}</a></div>
                 <div><span class="text-slate-400 font-bold block uppercase text-[10px]">Panel del Doctor</span><a href="${esc(alertaCredenciales.urlLogin)}" target="_blank" class="text-sky-700 underline font-semibold break-all">${esc(alertaCredenciales.urlLogin)}</a></div>
@@ -172,6 +184,7 @@ router.get('/admin/clinicas', async (req, res) => {
 
         const filasClinicas = clinicas.length > 0 ? clinicas.map(c => {
             const totalPac = mapaPacientes[String(c._id)] || 0;
+            const totalDocs = mapaDoctores[String(c._id)] || 1;
             const urlPub = `${baseUrl}/c/${c.slug}`;
             const badgeEstado = c.activo
                 ? '<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 uppercase">Activa</span>'
@@ -195,6 +208,7 @@ router.get('/admin/clinicas', async (req, res) => {
                             <div class="text-xs text-slate-500">${esc(c.responsable || '')} · <span class="uppercase font-semibold">${esc(c.tipo)}</span> · ${esc(c.ciudad)}</div>
                             <div class="mt-1 flex items-center gap-2 flex-wrap">
                                 <span class="text-[11px] font-mono text-slate-500">User: <strong class="text-slate-800">${esc(c.usuario_acceso)}</strong></span>
+                                <span class="text-[10px] font-bold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md">🦷 ${totalDocs} sillón(es)</span>
                                 ${badgeClave}
                             </div>
                         </div>
@@ -220,7 +234,7 @@ router.get('/admin/clinicas', async (req, res) => {
                                 🔑 Clave
                             </button>
                         </form>
-                        <form action="/admin/clinicas/eliminar/${esc(c._id)}" method="POST" onsubmit="return confirm('¿Eliminar definitivamente ${esc(c.nombre)} y sus pacientes registrados?');">
+                        <form action="/admin/clinicas/eliminar/${esc(c._id)}" method="POST" onsubmit="return confirm('¿Eliminar definitivamente ${esc(c.nombre)}, sus doctores, citas y pacientes registrados?');">
                             <button type="submit" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-red-50 text-red-700 hover:bg-red-100 border border-red-200 transition">
                                 🗑
                             </button>
@@ -247,12 +261,11 @@ router.get('/admin/clinicas', async (req, res) => {
             ${menuNavegacion}
 
             <div class="max-w-7xl mx-auto">
-                <!-- Encabezado -->
                 <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
                     <div>
                         <span class="inline-block text-[10px] font-extrabold uppercase tracking-widest text-forestaGold bg-forestaDark px-3 py-1 rounded-full mb-2">Ecosistema Multi-Tenant</span>
                         <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">Clínicas, Doctores & Universidades IA</h1>
-                        <p class="text-xs text-slate-500 mt-0.5">Activa cuentas aliadas con página pública, asistente IA y panel privado de pacientes.</p>
+                        <p class="text-xs text-slate-500 mt-0.5">Activa cuentas aliadas con página pública, agenda multi-sillón, asistente IA y panel privado.</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
                         ${cloudActivo
@@ -262,7 +275,6 @@ router.get('/admin/clinicas', async (req, res) => {
                     </div>
                 </div>
 
-                <!-- KPIs Red Multi-Tenant -->
                 <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
                     <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
                         <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Cuentas Creadas</p>
@@ -285,11 +297,10 @@ router.get('/admin/clinicas', async (req, res) => {
                 ${bloqueAlertaCredenciales}
                 ${bloqueSolicitudes}
 
-                <!-- Formulario de Creación de Nuevo Inquilino -->
                 <div class="bg-white rounded-2xl shadow-xs border border-slate-200 p-6 mb-6">
                     <div class="mb-5 pb-3 border-b border-slate-100">
                         <h2 class="text-base font-extrabold text-slate-900">🏥 Activar Nueva Clínica / Doctor / Universidad</h2>
-                        <p class="text-xs text-slate-500 mt-0.5">Genera automáticamente su página web con Chatbot IA, su panel privado (donde cada doctor puede subir su propio logo) y su contraseña temporal.</p>
+                        <p class="text-xs text-slate-500 mt-0.5">Crea automáticamente la cuenta administradora, el primer sillón/agenda, la web con IA y la clave temporal.</p>
                     </div>
 
                     <form action="/admin/clinicas/crear" method="POST" enctype="multipart/form-data" id="formCrearClinica" class="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -356,7 +367,6 @@ router.get('/admin/clinicas', async (req, res) => {
                     </form>
                 </div>
 
-                <!-- Directorio de Clínicas -->
                 <div class="bg-white rounded-2xl shadow-xs border border-slate-200 overflow-hidden">
                     <div class="p-5 border-b border-slate-100 bg-slate-50/70 flex flex-col md:flex-row md:items-center justify-between gap-3">
                         <h2 class="text-sm font-extrabold text-slate-900 uppercase tracking-wide">Directorio de Clientes Aliados con IA</h2>
@@ -421,7 +431,7 @@ router.get('/admin/clinicas', async (req, res) => {
 });
 
 // ==========================================
-// 2. CREAR NUEVA CLÍNICA + CLAVE TEMPORAL + LOGO OPCIONAL
+// 2. CREAR NUEVA CLÍNICA + SILLÓN 1 + CLAVE TEMPORAL
 // ==========================================
 router.post('/admin/clinicas/crear', manejarSubidaImagen('logo_file'), async (req, res) => {
     try {
@@ -490,6 +500,9 @@ router.post('/admin/clinicas/crear', manejarSubidaImagen('logo_file'), async (re
             activo: true
         });
         await nuevaClinica.save();
+
+        // Crear automáticamente su primer sillón / agenda
+        await asegurarDoctorPrincipal(nuevaClinica);
 
         if (solicitudId) {
             await Solicitud.findByIdAndUpdate(solicitudId, { estado_atencion: 'atendido' }).catch(() => {});
@@ -616,8 +629,13 @@ router.post('/admin/clinicas/eliminar/:id', async (req, res) => {
         if (clinica && clinica.logo_public_id) {
             await eliminarImagenCloudinary(clinica.logo_public_id);
         }
-        await PacienteClinica.deleteMany({ clinica_id: req.params.id });
-        await Clinica.findByIdAndDelete(req.params.id);
+        await Promise.all([
+            PacienteClinica.deleteMany({ clinica_id: req.params.id }),
+            DoctorClinica.deleteMany({ clinica_id: req.params.id }),
+            CitaClinica.deleteMany({ clinica_id: req.params.id }),
+            BloqueoAgenda.deleteMany({ clinica_id: req.params.id }),
+            Clinica.findByIdAndDelete(req.params.id)
+        ]);
     } catch (e) {
         console.error('❌ Error eliminando clínica:', e);
     }

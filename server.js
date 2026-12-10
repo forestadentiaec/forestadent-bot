@@ -1,4 +1,4 @@
- require('dotenv').config();
+require('dotenv').config();
 const express = require('express');
 const session = require('express-session');
 const mongoose = require('mongoose');
@@ -9,11 +9,11 @@ const PORT = process.env.PORT || 3000;
 // ==========================================
 // 1. CONFIGURACIÓN DE MIDDLEWARES
 // ==========================================
-app.set('view engine', 'ejs'); // <-- Agregado para que el servidor pueda dibujar las vistas HTML/EJS
+app.set('view engine', 'ejs');
 app.set('views', './vistas');
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
-app.use(express.static('public')); // Permite cargar recursos como el logo de Forestadent
+app.use(express.static('public'));
 
 // ==========================================
 // 2. CONFIGURACIÓN DE SEGURIDAD (EL LLAVERO)
@@ -39,9 +39,12 @@ mongoose.connect(process.env.MONGO_URI)
 const rutasWeb = require('./rutas/web');
 app.use('/', rutasWeb);
 
-// B. Rutas Multi-Tenant (Páginas públicas /c/:slug + Panel privado /mi-clinica)
+// B. Rutas Multi-Tenant (Páginas públicas /c/:slug + Panel Multi-Sillón /mi-clinica)
 const rutasClinicasPublico = require('./rutas/clinicas_publico');
 app.use('/', rutasClinicasPublico);
+
+const rutasClinicasPanel = require('./rutas/clinicas_panel');
+app.use('/', rutasClinicasPanel);
 
 // C. Rutas de la Torre de Control (Con Candado)
 const rutasAdmin = require('./rutas/admin');
