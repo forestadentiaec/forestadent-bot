@@ -23,13 +23,13 @@ function normalizarTelefonoEC(tel) {
 
 function construirTextoDisponibilidadIA(disponibilidad) {
     if (!disponibilidad || !Array.isArray(disponibilidad.dias) || disponibilidad.dias.length === 0) {
-        return 'No hay cupos libres en los próximos 7 días. Invita al paciente a escribir por WhatsApp para buscar un espacio especial.';
+        return 'No hay cupos libres en las próximas semanas. Invita al paciente a escribir por WhatsApp para buscar un espacio especial.';
     }
 
     const lineas = [];
-    for (const dia of disponibilidad.dias.slice(0, 6)) {
+    for (const dia of disponibilidad.dias.slice(0, 10)) {
         for (const doc of dia.doctores) {
-            const horas = doc.cupos.slice(0, 8).map(c => c.hora_inicio).join(', ');
+            const horas = doc.cupos.slice(0, 10).map(c => c.hora_inicio).join(', ');
             lineas.push(`- Fecha ${dia.fecha} (${dia.etiqueta}) | Doctor: ${doc.nombre} (${doc.sillon}) | doctor_id: ${doc.doctor_id} | Horas libres: ${horas}`);
         }
     }
@@ -118,7 +118,7 @@ router.get('/c/:slug', async (req, res) => {
 });
 
 // ==========================================
-// 2. API PÚBLICA: CONSULTAR DISPONIBILIDAD REAL MULTI-SILLÓN
+// 2. API PÚBLICA: CONSULTAR DISPONIBILIDAD REAL MULTI-SILLÓN (21 DÍAS)
 // ==========================================
 router.get('/api/c/:slug/disponibilidad', async (req, res) => {
     try {
@@ -128,7 +128,7 @@ router.get('/api/c/:slug/disponibilidad', async (req, res) => {
             return res.status(404).json({ ok: false, error: 'Clínica no disponible.' });
         }
 
-        const dias = Math.max(1, Math.min(14, Number(req.query.dias || 7)));
+        const dias = Math.max(1, Math.min(30, Number(req.query.dias || 21)));
         const doctorIdFiltro = (req.query.doctor_id || '').trim() || null;
 
         const disponibilidad = await obtenerDisponibilidadClinica(clinica, dias, doctorIdFiltro);
@@ -310,7 +310,6 @@ router.post('/api/c/:slug/mensaje', async (req, res) => {
             return res.status(400).json({ ok: false, error: 'Escribe tu consulta.' });
         }
 
-        // Ubicar paciente en MongoDB
         let pac = null;
         if (pacienteReq.id) {
             pac = await PacienteClinica.findOne({ _id: pacienteReq.id, clinica_id: clinica._id });
@@ -322,8 +321,7 @@ router.post('/api/c/:slug/mensaje', async (req, res) => {
             });
         }
 
-        // Disponibilidad real actualizada para que la IA solo ofrezca cupos libres
-        const disponibilidad = await obtenerDisponibilidadClinica(clinica, 7);
+        const disponibilidad = await obtenerDisponibilidadClinica(clinica, 14);
         const ahoraEC = obtenerAhoraEcuador();
         const textoCupos = construirTextoDisponibilidadIA(disponibilidad);
 
@@ -341,12 +339,12 @@ Instrucciones adicionales del doctor: ${clinica.instrucciones_ia || 'Atiende con
 
 FECHA Y HORA ACTUAL EN ECUADOR (UTC-5): ${ahoraEC.fechaStr} (${formatearFechaBonita(ahoraEC.fechaStr)}) ${ahoraEC.horaStr}
 
-DISPONIBILIDAD REAL EN AGENDA MULTI-SILLÓN (PRÓXIMOS DÍAS):
+DISPONIBILIDAD REAL EN AGENDA MULTI-SILLÓN (PRÓXIMAS 2 SEMANAS):
 ${textoCupos}
 
 REGLAS OBLIGATORIAS:
 1. Responde en español, de forma cálida, breve (máximo 4-5 líneas), profesional y sin inventar precios ni diagnósticos médicos definitivos.
-2. Si el paciente pregunta por citas u horarios, ofrece ÚNICAMENTE días y horas que aparezcan en "DISPONIBILIDAD REAL EN AGENDA" (menciona el nombre del especialista si hay más de uno). También recuérdale que puede usar el botón "📅 Ver horarios y reservar" en pantalla.
+2. Si el paciente pregunta por citas u horarios, ofrece ÚNICAMENTE días y horas que aparezcan en "DISPONIBILIDAD REAL EN AGENDA" (menciona el nombre del especialista si hay más de uno). También recuérdale que puede tocar la pestaña "📅 Agenda y Horarios" arriba para ver las próximas 3 semanas.
 3. Si el paciente CONFIRMA explícitamente un día y una hora exacta que SÍ figura libre en la lista anterior, debes agendarlo colocando EXACTAMENTE al final de tu respuesta esta etiqueta (sin backticks ni explicaciones sobre la etiqueta):
    [[AGENDAR|DOCTOR_ID|YYYY-MM-DD|HH:MM|MOTIVO_CORTO]]
    Ejemplo: [[AGENDAR|65f123abc...|2026-12-10|10:30|Valoración ortodoncia]]
@@ -363,19 +361,17 @@ ${mensajeUsuario}
 
         let respuestaIA = await llamarGeminiActualizado(prompt);
         if (!respuestaIA) {
-            respuestaIA = `Gracias por escribir a **${clinica.nombre}**. En este momento puedes revisar nuestros horarios libres tocando el botón **📅 Ver horarios y reservar**, o escribirnos directo por WhatsApp para ayudarte de inmediato.`;
+            respuestaIA = `Gracias por escribir a **${clinica.nombre}**. Puedes ver todos los horarios disponibles en la pestaña **📅 Agenda y Horarios** arriba, o escribirnos directo por WhatsApp.`;
         }
 
-        // Detectar si Gemini emitió orden de agendamiento real [[AGENDAR|doctorId|fecha|hora|motivo]]
         let citaAgendada = null;
         const regexAgendar = /\[\[AGENDAR\|([^|\]]+)\|(\d{4}-\d{2}-\d{2})\|(\d{1,2}:\d{2})\|([^\]]*)\]\]/i;
         const matchAg = respuestaIA.match(regexAgendar);
 
         if (matchAg) {
-            // Quitar la etiqueta interna de la vista del paciente
             respuestaIA = respuestaIA.replace(regexAgendar, '').trim();
-
             const [, docIdCmd, fechaCmd, horaCmd, motivoCmd] = matchAg;
+
             if (pac) {
                 const resAg = await agendarCitaPendiente({
                     clinica,
@@ -411,7 +407,6 @@ ${mensajeUsuario}
             }
         }
 
-        // Guardar conversación completa en el Mini-CRM del paciente
         if (pac) {
             pac.motivo = mensajeUsuario.substring(0, 180);
             pac.resumen_ia = citaAgendada
@@ -421,9 +416,7 @@ ${mensajeUsuario}
                 { rol: 'usuario', texto: mensajeUsuario, fecha: new Date() },
                 { rol: 'asistente', texto: respuestaIA, fecha: new Date() }
             );
-            if (pac.mensajes.length > 60) {
-                pac.mensajes = pac.mensajes.slice(-60);
-            }
+            if (pac.mensajes.length > 60) pac.mensajes = pac.mensajes.slice(-60);
             pac.ultima_interaccion = new Date();
             await pac.save();
         }

@@ -12,45 +12,46 @@
         :root {
             --color-primario: <%= clinica.color_primario || '#0b1f38' %>;
             --color-acento: <%= clinica.color_acento || '#cda434' %>;
+            --texto-sobre-primario: #ffffff;
+            --texto-sobre-acento: #0f172a;
         }
-        .bg-primario { background-color: var(--color-primario); }
-        .text-primario { color: var(--color-primario); }
-        .bg-acento { background-color: var(--color-acento); }
+        .bg-primario { background-color: var(--color-primario); color: var(--texto-sobre-primario); }
+        .bg-acento { background-color: var(--color-acento); color: var(--texto-sobre-acento); }
         .text-acento { color: var(--color-acento); }
         .border-acento { border-color: var(--color-acento); }
-        .chat-scroll::-webkit-scrollbar { width: 6px; }
-        .chat-scroll::-webkit-scrollbar-thumb { background-color: rgba(0, 0, 0, 0.18); border-radius: 9999px; }
+        .chat-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+        .chat-scroll::-webkit-scrollbar-thumb { background-color: rgba(15, 23, 42, 0.2); border-radius: 9999px; }
     </style>
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
 
     <!-- Cabecera del Consultorio / Clínica -->
-    <header class="bg-primario text-white shadow-lg border-b-4 border-acento">
+    <header class="bg-primario shadow-lg border-b-4 border-acento">
         <div class="max-w-6xl mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-4">
             <div class="flex items-center space-x-4 text-center sm:text-left">
                 <% if (clinica.logo_url) { %>
                     <img src="<%= clinica.logo_url %>" alt="<%= clinica.nombre %>" class="h-14 w-14 rounded-xl object-contain bg-white p-1.5 shadow">
                 <% } else { %>
-                    <div class="h-14 w-14 rounded-xl bg-acento text-primario font-extrabold text-2xl flex items-center justify-center shadow">
+                    <div class="h-14 w-14 rounded-xl bg-acento font-extrabold text-2xl flex items-center justify-center shadow">
                         <%= (clinica.nombre || 'C').charAt(0).toUpperCase() %>
                     </div>
                 <% } %>
                 <div>
-                    <span class="text-[10px] font-bold uppercase tracking-widest text-acento block">
+                    <span class="text-[10px] font-extrabold uppercase tracking-widest opacity-85 block">
                         <%= clinica.tipo === 'universidad' ? 'Clínica Universitaria / Posgrado' : clinica.tipo === 'clinica' ? 'Clínica Especializada' : 'Consultorio de Ortodoncia' %>
                     </span>
                     <h1 class="text-xl sm:text-2xl font-extrabold leading-tight"><%= clinica.nombre %></h1>
                     <% if (clinica.responsable) { %>
-                        <p class="text-xs text-slate-200 mt-0.5"><%= clinica.responsable %> · <%= clinica.ciudad || 'Ecuador' %></p>
+                        <p class="text-xs opacity-85 mt-0.5"><%= clinica.responsable %> · <%= clinica.ciudad || 'Ecuador' %></p>
                     <% } %>
                 </div>
             </div>
-            <div class="text-xs text-slate-200 text-center sm:text-right space-y-1">
+            <div class="text-xs opacity-90 text-center sm:text-right space-y-1 font-medium">
                 <% if (clinica.horarios) { %>
-                    <p><i class="far fa-clock text-acento mr-1.5"></i><%= clinica.horarios %></p>
+                    <p><i class="far fa-clock mr-1.5"></i><%= clinica.horarios %></p>
                 <% } %>
                 <% if (clinica.direccion) { %>
-                    <p><i class="fas fa-map-marker-alt text-acento mr-1.5"></i><%= clinica.direccion %></p>
+                    <p><i class="fas fa-map-marker-alt mr-1.5"></i><%= clinica.direccion %></p>
                 <% } %>
             </div>
         </div>
@@ -64,7 +65,7 @@
             <% if (doctores && doctores.length > 0) { %>
             <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200">
                 <div class="flex items-center justify-between mb-3">
-                    <h2 class="text-sm font-extrabold text-primario uppercase tracking-wide">
+                    <h2 class="text-xs font-extrabold text-slate-800 uppercase tracking-wider">
                         <%= doctores.length > 1 ? 'Nuestro Equipo Clínico' : 'Especialista a Cargo' %>
                     </h2>
                     <span class="text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 rounded-full">Agenda en vivo</span>
@@ -76,8 +77,8 @@
                                 <p class="text-xs font-extrabold text-slate-900"><%= doc.nombre %></p>
                                 <p class="text-[11px] text-slate-500"><%= doc.especialidad %> · <%= doc.sillon %></p>
                             </div>
-                            <button type="button" class="btn-agendar-doc bg-primario text-white text-[11px] font-bold px-3 py-1.5 rounded-lg hover:opacity-90 transition" data-doc-id="<%= doc.id %>" data-doc-nombre="<%= doc.nombre %>">
-                                📅 Horarios
+                            <button type="button" class="btn-agendar-doc bg-primario text-[11px] font-bold px-3.5 py-2 rounded-xl hover:opacity-90 transition shadow-xs" data-doc-id="<%= doc.id %>" data-doc-nombre="<%= doc.nombre %>">
+                                📅 Ver Horarios
                             </button>
                         </div>
                     <% }); %>
@@ -86,10 +87,10 @@
             <% } %>
 
             <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200">
-                <h2 class="text-sm font-extrabold text-primario uppercase tracking-wide mb-3">Nuestros Tratamientos</h2>
+                <h2 class="text-xs font-extrabold text-slate-800 uppercase tracking-wider mb-3">Nuestros Tratamientos</h2>
                 <div class="space-y-2">
                     <% listaServicios.forEach(function(serv) { %>
-                        <button type="button" class="btn-servicio w-full text-left flex items-center justify-between p-3 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 transition text-xs font-semibold text-slate-700" data-servicio="<%= serv %>">
+                        <button type="button" class="btn-servicio w-full text-left flex items-center justify-between p-3 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 transition text-xs font-semibold text-slate-800" data-servicio="<%= serv %>">
                             <span><i class="fas fa-check-circle text-acento mr-2"></i><%= serv %></span>
                             <i class="fas fa-chevron-right text-[10px] text-slate-400"></i>
                         </button>
@@ -98,7 +99,7 @@
             </div>
 
             <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200 space-y-3 text-slate-600">
-                <h3 class="font-extrabold text-primario text-sm">Atención y Reservas 24/7</h3>
+                <h3 class="font-extrabold text-slate-900 text-sm">Atención y Reservas 24/7</h3>
                 <p class="text-xs leading-relaxed">
                     Resuelve dudas sobre ortodoncia y reserva un espacio en nuestra agenda real en segundos. Tu horario queda bloqueado al instante pendiente de confirmación por recepción.
                 </p>
@@ -110,31 +111,28 @@
             </div>
         </div>
 
-        <!-- Columna Derecha: Chat IA + Selector en Vivo de Agenda -->
+        <!-- Columna Derecha: Tarjeta Unificada con 2 Pestañas (Chat IA | Agenda) -->
         <div class="lg:col-span-7">
-            <div class="bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden flex flex-col h-[620px]">
-                <!-- Barra Superior del Chat -->
-                <div class="bg-primario text-white px-5 py-4 flex items-center justify-between flex-shrink-0">
+            <div class="bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden flex flex-col h-[640px]">
+                <!-- Barra Superior -->
+                <div class="bg-primario px-5 py-4 flex items-center justify-between flex-shrink-0">
                     <div class="flex items-center space-x-3 min-w-0">
-                        <div class="w-10 h-10 rounded-full bg-white/15 border border-acento text-acento flex items-center justify-center flex-shrink-0">
+                        <div class="w-10 h-10 rounded-full bg-white/20 border border-white/40 flex items-center justify-center flex-shrink-0">
                             <i class="fas fa-robot"></i>
                         </div>
                         <div class="truncate">
-                            <h2 class="text-sm font-bold truncate">Asistente Virtual · <%= clinica.nombre %></h2>
-                            <p class="text-[11px] text-emerald-400 flex items-center">
+                            <h2 class="text-sm font-extrabold truncate">Asistente Virtual · <%= clinica.nombre %></h2>
+                            <p class="text-[11px] opacity-90 flex items-center font-medium">
                                 <span class="w-2 h-2 rounded-full bg-emerald-400 mr-1.5"></span> En línea · Agenda conectada
                             </p>
                         </div>
                     </div>
-                    <button type="button" id="btnToggleAgenda" class="hidden bg-acento text-primario text-[11px] font-extrabold px-3 py-1.5 rounded-lg shadow-xs hover:opacity-95 transition flex-shrink-0">
-                        📅 Reservar Cita
-                    </button>
                 </div>
 
                 <!-- Paso 1: Registro del Paciente -->
                 <div id="pasoRegistro" class="p-6 flex-1 overflow-y-auto flex flex-col justify-center bg-slate-50">
                     <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm max-w-md mx-auto w-full">
-                        <h3 class="text-base font-extrabold text-primario mb-1">¡Bienvenido!</h3>
+                        <h3 class="text-base font-extrabold text-slate-900 mb-1">¡Bienvenido!</h3>
                         <p class="text-xs text-slate-500 mb-4 leading-relaxed"><%= clinica.mensaje_bienvenida %></p>
 
                         <form id="formRegistroPaciente" class="space-y-3">
@@ -147,63 +145,89 @@
                                 <input type="tel" id="pacTelefono" required placeholder="Ej: 0991234567" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-slate-800">
                             </div>
                             <p id="errReg" class="hidden text-xs text-red-600 font-bold"></p>
-                            <button type="submit" id="btnRegPac" class="w-full bg-primario text-white font-bold py-3 rounded-xl shadow hover:opacity-95 transition text-xs uppercase tracking-wider">
+                            <button type="submit" id="btnRegPac" class="w-full bg-primario font-extrabold py-3 rounded-xl shadow hover:opacity-95 transition text-xs uppercase tracking-wider">
                                 Iniciar Chat y Ver Agenda Libre →
                             </button>
                         </form>
                     </div>
                 </div>
 
-                <!-- Paso 2: Chat Activo + Cajón de Agenda en Vivo -->
-                <div id="pasoChat" class="hidden flex-1 flex flex-col overflow-hidden bg-slate-50 relative">
-                    <!-- Cajón desplegable de Agenda en Vivo -->
-                    <div id="panelAgendaVivo" class="hidden bg-white border-b-2 border-acento p-4 max-h-[340px] overflow-y-auto shadow-md flex-shrink-0">
-                        <div class="flex items-center justify-between mb-3">
-                            <div>
-                                <p class="text-xs font-extrabold text-primario uppercase">📅 Horarios Disponibles (Hora Ecuador)</p>
-                                <p class="text-[11px] text-slate-500">Elige una hora para bloquear tu cita (pendiente de confirmación).</p>
-                            </div>
-                            <button type="button" id="btnCerrarAgenda" class="text-slate-400 hover:text-slate-700 text-lg font-bold px-2">&times;</button>
+                <!-- Paso 2: Contenedor con 2 Pestañas Claras (sin aplastar el chat) -->
+                <div id="pasoChat" class="hidden flex-1 flex flex-col overflow-hidden bg-slate-50">
+                    <!-- Selector de Pestañas -->
+                    <div class="grid grid-cols-2 bg-white border-b border-slate-200 p-1.5 gap-1.5 flex-shrink-0">
+                        <button type="button" id="tabBtnChat" class="py-2.5 px-3 rounded-xl text-xs font-extrabold transition flex items-center justify-center gap-2 bg-slate-900 text-white shadow-xs">
+                            <span>💬</span><span>Chat con Asistente</span>
+                        </button>
+                        <button type="button" id="tabBtnAgenda" class="py-2.5 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 bg-slate-100 text-slate-700 hover:bg-slate-200">
+                            <span>📅</span><span>Agenda y Horarios</span>
+                        </button>
+                    </div>
+
+                    <!-- VISTA A: CHAT COMPLETO (100% ALTURA) -->
+                    <div id="vistaTabChat" class="flex-1 flex flex-col overflow-hidden">
+                        <div id="listaMensajes" class="flex-1 p-4 overflow-y-auto space-y-3 chat-scroll text-xs sm:text-sm"></div>
+
+                        <!-- Chips rápidos -->
+                        <div class="px-3 py-2 bg-white border-t border-slate-200 flex gap-1.5 overflow-x-auto flex-shrink-0">
+                            <button type="button" id="chipVerHorarios" class="bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-[11px] font-bold px-3 py-1.5 rounded-full whitespace-nowrap transition">📅 Abrir Agenda (3 semanas)</button>
+                            <button type="button" class="chip-rapido bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold px-3 py-1.5 rounded-full whitespace-nowrap transition" data-texto="¿Qué opciones de ortodoncia manejan?">🦷 Opciones de tratamiento</button>
+                            <button type="button" class="chip-rapido bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold px-3 py-1.5 rounded-full whitespace-nowrap transition" data-texto="¿Cómo es la cita de valoración inicial?">✨ Valoración inicial</button>
                         </div>
-                        <% if (doctores && doctores.length > 1) { %>
-                        <div class="mb-3">
-                            <select id="selectDoctorAgenda" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold bg-slate-50">
+
+                        <% if (clinica.telefono_whatsapp) { %>
+                        <div class="px-4 py-2 bg-emerald-50 border-t border-emerald-100 flex items-center justify-between gap-2 flex-shrink-0">
+                            <span class="text-[11px] font-semibold text-emerald-800 truncate">¿Prefieres hablar directo con recepción?</span>
+                            <a id="linkWaCita" href="#" target="_blank" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold px-3 py-1.5 rounded-lg inline-flex items-center space-x-1.5 transition flex-shrink-0">
+                                <i class="fab fa-whatsapp"></i>
+                                <span>WhatsApp</span>
+                            </a>
+                        </div>
+                        <% } %>
+
+                        <form id="formChat" class="p-3 bg-white border-t border-slate-200 flex items-center gap-2 flex-shrink-0">
+                            <input type="text" id="inputMsg" placeholder="Pregunta o escribe qué día y hora prefieres..." autocomplete="off" class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm outline-none focus:border-slate-800">
+                            <button type="submit" id="btnSend" class="bg-primario w-10 h-10 rounded-xl flex items-center justify-center shadow hover:opacity-90 flex-shrink-0">
+                                <i class="fas fa-paper-plane text-sm"></i>
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- VISTA B: AGENDA COMPLETA POR FECHAS (100% ALTURA) -->
+                    <div id="vistaTabAgenda" class="hidden flex-1 flex flex-col overflow-hidden bg-slate-50">
+                        <div class="p-4 bg-white border-b border-slate-200 space-y-3 flex-shrink-0">
+                            <div class="flex items-center justify-between gap-2">
+                                <div>
+                                    <p class="text-xs font-extrabold text-slate-900">1. Elige un día disponible (Próximas 3 semanas)</p>
+                                    <p class="text-[11px] text-slate-500">Hora de Ecuador (UTC-5) · Reserva bloqueada pendiente de confirmación.</p>
+                                </div>
+                                <button type="button" id="btnRecargarAgenda" class="text-[11px] font-bold text-slate-600 hover:text-slate-900 bg-slate-100 px-2.5 py-1.5 rounded-lg">↻ Actualizar</button>
+                            </div>
+
+                            <% if (doctores && doctores.length > 1) { %>
+                            <select id="selectDoctorAgenda" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold bg-slate-50 text-slate-800">
                                 <option value="">Todos los especialistas disponibles</option>
                                 <% doctores.forEach(function(doc) { %>
                                     <option value="<%= doc.id %>"><%= doc.nombre %> (<%= doc.sillon %>)</option>
                                 <% }); %>
                             </select>
+                            <% } %>
+
+                            <!-- Carrusel de Días Disponibles -->
+                            <div id="stripDiasAgenda" class="flex gap-2 overflow-x-auto pb-1 chat-scroll"></div>
                         </div>
-                        <% } %>
-                        <div id="contenidoAgendaVivo" class="space-y-3 text-xs"></div>
+
+                        <!-- Cupos del día seleccionado -->
+                        <div id="contenidoHorasDia" class="flex-1 p-4 overflow-y-auto chat-scroll space-y-4 text-xs"></div>
+
+                        <!-- Pie con botón claro para volver al Chat -->
+                        <div class="p-3 bg-white border-t border-slate-200 flex items-center justify-between flex-shrink-0">
+                            <span class="text-[11px] text-slate-500">¿Tienes dudas antes de agendar?</span>
+                            <button type="button" id="btnVolverChat" class="bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-4 py-2 rounded-xl transition">
+                                ← Volver al Chat IA
+                            </button>
+                        </div>
                     </div>
-
-                    <!-- Mensajes del Chat -->
-                    <div id="listaMensajes" class="flex-1 p-4 overflow-y-auto space-y-3 chat-scroll text-xs sm:text-sm"></div>
-
-                    <!-- Chips de acceso rápido -->
-                    <div class="px-3 py-2 bg-white/90 border-t border-slate-200 flex gap-1.5 overflow-x-auto flex-shrink-0">
-                        <button type="button" id="chipVerHorarios" class="bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-[11px] font-bold px-3 py-1 rounded-full whitespace-nowrap transition">📅 Ver horarios libres</button>
-                        <button type="button" class="chip-rapido bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold px-3 py-1 rounded-full whitespace-nowrap transition" data-texto="¿Qué opciones de ortodoncia manejan?">🦷 Opciones de tratamiento</button>
-                        <button type="button" class="chip-rapido bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold px-3 py-1 rounded-full whitespace-nowrap transition" data-texto="¿Cómo es la cita de valoración inicial?">✨ Valoración inicial</button>
-                    </div>
-
-                    <% if (clinica.telefono_whatsapp) { %>
-                    <div id="barraWa" class="px-4 py-2 bg-emerald-50 border-t border-emerald-100 flex items-center justify-between gap-2 flex-shrink-0">
-                        <span class="text-[11px] font-semibold text-emerald-800 truncate">¿Prefieres hablar directo con recepción?</span>
-                        <a id="linkWaCita" href="#" target="_blank" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold px-3 py-1.5 rounded-lg inline-flex items-center space-x-1.5 transition flex-shrink-0">
-                            <i class="fab fa-whatsapp"></i>
-                            <span>WhatsApp</span>
-                        </a>
-                    </div>
-                    <% } %>
-
-                    <form id="formChat" class="p-3 bg-white border-t border-slate-200 flex items-center gap-2 flex-shrink-0">
-                        <input type="text" id="inputMsg" placeholder="Pregunta o escribe qué día y hora prefieres..." autocomplete="off" class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm outline-none focus:border-slate-800">
-                        <button type="submit" id="btnSend" class="bg-primario text-acento w-10 h-10 rounded-xl flex items-center justify-center shadow hover:opacity-90 flex-shrink-0">
-                            <i class="fas fa-paper-plane text-sm"></i>
-                        </button>
-                    </form>
                 </div>
             </div>
         </div>
@@ -216,6 +240,21 @@
 
     <script>
         (function () {
+            // Ajuste automático de contraste si la clínica eligió un color primario o acento claro
+            function textoContraste(hex) {
+                const limpio = String(hex || '').replace('#', '');
+                if (limpio.length !== 6) return '#ffffff';
+                const r = parseInt(limpio.substring(0, 2), 16);
+                const g = parseInt(limpio.substring(2, 4), 16);
+                const b = parseInt(limpio.substring(4, 6), 16);
+                const yiq = ((r * 299) + (g * 587) + (b * 114)) / 1000;
+                return yiq >= 155 ? '#0f172a' : '#ffffff';
+            }
+            const COLOR_PRIMARIO = <%- JSON.stringify(clinica.color_primario || '#0b1f38') %>;
+            const COLOR_ACENTO = <%- JSON.stringify(clinica.color_acento || '#cda434') %>;
+            document.documentElement.style.setProperty('--texto-sobre-primario', textoContraste(COLOR_PRIMARIO));
+            document.documentElement.style.setProperty('--texto-sobre-acento', textoContraste(COLOR_ACENTO));
+
             const SLUG = <%- JSON.stringify(clinica.slug) %>;
             const CLINICA_NOMBRE = <%- JSON.stringify(clinica.nombre) %>;
             const CLINICA_WA = <%- JSON.stringify(clinica.telefono_whatsapp || '') %>;
@@ -226,17 +265,24 @@
             const formReg = document.getElementById('formRegistroPaciente');
             const errReg = document.getElementById('errReg');
             const btnReg = document.getElementById('btnRegPac');
+
+            const tabBtnChat = document.getElementById('tabBtnChat');
+            const tabBtnAgenda = document.getElementById('tabBtnAgenda');
+            const vistaTabChat = document.getElementById('vistaTabChat');
+            const vistaTabAgenda = document.getElementById('vistaTabAgenda');
+
             const listaMensajes = document.getElementById('listaMensajes');
             const formChat = document.getElementById('formChat');
             const inputMsg = document.getElementById('inputMsg');
             const btnSend = document.getElementById('btnSend');
             const linkWaCita = document.getElementById('linkWaCita');
-            const btnToggleAgenda = document.getElementById('btnToggleAgenda');
-            const btnCerrarAgenda = document.getElementById('btnCerrarAgenda');
-            const panelAgendaVivo = document.getElementById('panelAgendaVivo');
-            const contenidoAgendaVivo = document.getElementById('contenidoAgendaVivo');
-            const selectDoctorAgenda = document.getElementById('selectDoctorAgenda');
             const chipVerHorarios = document.getElementById('chipVerHorarios');
+
+            const selectDoctorAgenda = document.getElementById('selectDoctorAgenda');
+            const stripDiasAgenda = document.getElementById('stripDiasAgenda');
+            const contenidoHorasDia = document.getElementById('contenidoHorasDia');
+            const btnRecargarAgenda = document.getElementById('btnRecargarAgenda');
+            const btnVolverChat = document.getElementById('btnVolverChat');
 
             let paciente = null;
             let historial = [];
@@ -244,6 +290,8 @@
             let abrirAgendaAlEntrar = false;
             let doctorPreseleccionado = '';
             let enviando = false;
+            let diasDisponiblesCache = [];
+            let fechaSeleccionada = '';
 
             try {
                 const guardado = sessionStorage.getItem(STORAGE_KEY);
@@ -259,12 +307,28 @@
                 return d.innerHTML;
             }
 
+            function cambiarPestana(modo) {
+                const esAgenda = modo === 'agenda';
+                vistaTabChat.classList.toggle('hidden', esAgenda);
+                vistaTabAgenda.classList.toggle('hidden', !esAgenda);
+
+                if (esAgenda) {
+                    tabBtnAgenda.className = 'py-2.5 px-3 rounded-xl text-xs font-extrabold transition flex items-center justify-center gap-2 bg-slate-900 text-white shadow-xs';
+                    tabBtnChat.className = 'py-2.5 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 bg-slate-100 text-slate-700 hover:bg-slate-200';
+                    cargarAgendaEnVivo(selectDoctorAgenda ? selectDoctorAgenda.value : '');
+                } else {
+                    tabBtnChat.className = 'py-2.5 px-3 rounded-xl text-xs font-extrabold transition flex items-center justify-center gap-2 bg-slate-900 text-white shadow-xs';
+                    tabBtnAgenda.className = 'py-2.5 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 bg-slate-100 text-slate-700 hover:bg-slate-200';
+                    inputMsg.focus();
+                }
+            }
+
             function agregarMsg(rol, texto) {
                 const w = document.createElement('div');
                 w.className = rol === 'usuario' ? 'flex justify-end' : 'flex justify-start';
                 const b = document.createElement('div');
                 b.className = rol === 'usuario'
-                    ? 'bg-primario text-white px-4 py-2.5 rounded-2xl rounded-br-sm max-w-[85%] shadow-xs leading-relaxed'
+                    ? 'bg-slate-900 text-white px-4 py-2.5 rounded-2xl rounded-br-sm max-w-[85%] shadow-xs leading-relaxed'
                     : 'bg-white text-slate-800 border border-slate-200 px-4 py-2.5 rounded-2xl rounded-bl-sm max-w-[88%] shadow-xs leading-relaxed';
                 b.innerHTML = escHtml(texto).replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>');
                 w.appendChild(b);
@@ -295,42 +359,80 @@
                 linkWaCita.href = `https://wa.me/${CLINICA_WA}?text=${encodeURIComponent(txt)}`;
             }
 
+            function renderizarDiaSeleccionado() {
+                const dia = diasDisponiblesCache.find(d => d.fecha === fechaSeleccionada) || diasDisponiblesCache[0];
+                if (!dia) {
+                    contenidoHorasDia.innerHTML = '<p class="text-slate-500 text-center py-8">No hay cupos libres en las próximas 3 semanas. Escríbenos por WhatsApp.</p>';
+                    return;
+                }
+                fechaSeleccionada = dia.fecha;
+
+                // Actualizar botones del carrusel de fechas
+                stripDiasAgenda.innerHTML = diasDisponiblesCache.map(d => {
+                    const activo = d.fecha === fechaSeleccionada;
+                    const partes = d.etiqueta.split(' ');
+                    const diaSem = partes[0] || '';
+                    const diaNumMes = partes.slice(1).join(' ');
+                    return `<button type="button" class="btn-dia flex-shrink-0 px-3.5 py-2 rounded-xl border text-center transition ${activo ? 'bg-slate-900 text-white border-slate-900 shadow-sm' : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'}" data-fecha="${escHtml(d.fecha)}">` +
+                        `<span class="block text-[10px] font-bold uppercase ${activo ? 'text-amber-300' : 'text-slate-400'}">${escHtml(diaSem)}</span>` +
+                        `<span class="block text-xs font-extrabold whitespace-nowrap">${escHtml(diaNumMes)}</span>` +
+                    `</button>`;
+                }).join('');
+
+                stripDiasAgenda.querySelectorAll('.btn-dia').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        fechaSeleccionada = btn.dataset.fecha;
+                        renderizarDiaSeleccionado();
+                    });
+                });
+
+                // Renderizar los horarios del día elegido
+                contenidoHorasDia.innerHTML =
+                    `<p class="text-xs font-extrabold text-slate-900">2. Elige tu hora para el <span class="text-sky-700">${escHtml(dia.etiqueta)}</span>:</p>` +
+                    dia.doctores.map(doc => {
+                        const botonesHora = doc.cupos.map(cupo =>
+                            `<button type="button" class="btn-slot bg-white hover:bg-slate-900 hover:text-white text-slate-800 border border-slate-300 font-extrabold py-2.5 px-3 rounded-xl shadow-2xs transition text-xs" data-fecha="${escHtml(dia.fecha)}" data-etiqueta="${escHtml(dia.etiqueta)}" data-hora="${escHtml(cupo.hora_inicio)}" data-doc-id="${escHtml(doc.doctor_id)}" data-doc-nombre="${escHtml(doc.nombre)}">${escHtml(cupo.hora_inicio)}</button>`
+                        ).join('');
+                        return `<div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
+                            <p class="text-xs font-extrabold text-slate-800 mb-3">🦷 ${escHtml(doc.nombre)} <span class="text-slate-400 font-semibold">(${escHtml(doc.sillon)} · ${doc.cupos.length} cupos)</span></p>
+                            <div class="grid grid-cols-3 sm:grid-cols-4 gap-2">${botonesHora}</div>
+                        </div>`;
+                    }).join('');
+
+                contenidoHorasDia.querySelectorAll('.btn-slot').forEach(btn => {
+                    btn.addEventListener('click', () => reservarSlotDirecto(btn.dataset));
+                });
+            }
+
             async function cargarAgendaEnVivo(doctorIdFiltro) {
-                panelAgendaVivo.classList.remove('hidden');
-                contenidoAgendaVivo.innerHTML = '<p class="text-slate-500 italic py-4 text-center">Consultando horarios libres en tiempo real...</p>';
+                stripDiasAgenda.innerHTML = '';
+                contenidoHorasDia.innerHTML = '<p class="text-slate-500 italic py-10 text-center">Consultando horarios libres de las próximas 3 semanas...</p>';
 
                 try {
-                    const qs = doctorIdFiltro ? `?doctor_id=${encodeURIComponent(doctorIdFiltro)}` : '';
-                    const res = await fetch(`/api/c/${SLUG}/disponibilidad${qs}`);
+                    const params = new URLSearchParams({ dias: '21' });
+                    if (doctorIdFiltro) params.set('doctor_id', doctorIdFiltro);
+                    const res = await fetch(`/api/c/${SLUG}/disponibilidad?${params.toString()}`);
                     const data = await res.json();
 
                     if (!data.ok || !data.disponibilidad || data.disponibilidad.dias.length === 0) {
-                        contenidoAgendaVivo.innerHTML = '<p class="text-slate-500 text-center py-4">No encontramos cupos libres en los próximos 7 días. Escríbenos por WhatsApp para coordinar un espacio.</p>';
+                        diasDisponiblesCache = [];
+                        contenidoHorasDia.innerHTML = '<p class="text-slate-500 text-center py-10">No encontramos cupos libres en las próximas 3 semanas. Escríbenos por WhatsApp para coordinar un espacio.</p>';
                         return;
                     }
 
-                    contenidoAgendaVivo.innerHTML = data.disponibilidad.dias.map(dia => {
-                        const bloquesDoc = dia.doctores.map(doc => {
-                            const botonesHora = doc.cupos.map(cupo =>
-                                `<button type="button" class="btn-slot bg-slate-100 hover:bg-primario hover:text-white text-slate-800 border border-slate-300 font-bold px-2.5 py-1.5 rounded-lg transition text-[11px]" data-fecha="${escHtml(dia.fecha)}" data-etiqueta="${escHtml(dia.etiqueta)}" data-hora="${escHtml(cupo.hora_inicio)}" data-doc-id="${escHtml(doc.doctor_id)}" data-doc-nombre="${escHtml(doc.nombre)}">${escHtml(cupo.hora_inicio)}</button>`
-                            ).join('');
-                            return `<div class="mt-2"><p class="text-[11px] font-bold text-slate-600 mb-1.5">🦷 ${escHtml(doc.nombre)} (${escHtml(doc.sillon)})</p><div class="flex flex-wrap gap-1.5">${botonesHora}</div></div>`;
-                        }).join('');
-
-                        return `<div class="p-3 rounded-xl bg-slate-50 border border-slate-200"><p class="font-extrabold text-primario text-xs">${escHtml(dia.etiqueta)} <span class="text-slate-400 font-normal">(${escHtml(dia.fecha)})</span></p>${bloquesDoc}</div>`;
-                    }).join('');
-
-                    contenidoAgendaVivo.querySelectorAll('.btn-slot').forEach(btn => {
-                        btn.addEventListener('click', () => reservarSlotDirecto(btn.dataset));
-                    });
+                    diasDisponiblesCache = data.disponibilidad.dias;
+                    if (!diasDisponiblesCache.some(d => d.fecha === fechaSeleccionada)) {
+                        fechaSeleccionada = diasDisponiblesCache[0].fecha;
+                    }
+                    renderizarDiaSeleccionado();
                 } catch (e) {
-                    contenidoAgendaVivo.innerHTML = '<p class="text-red-600 text-center py-4">No se pudo cargar la agenda. Intenta nuevamente.</p>';
+                    contenidoHorasDia.innerHTML = '<p class="text-red-600 text-center py-10">No se pudo cargar la agenda. Intenta nuevamente.</p>';
                 }
             }
 
             async function reservarSlotDirecto(datosSlot) {
                 if (!paciente) return;
-                const confirmar = confirm(`¿Reservar espacio el ${datosSlot.etiqueta} a las ${datosSlot.hora} con ${datosSlot.docNombre}?\n\nTu horario quedará bloqueado en estado pendiente de confirmación.`);
+                const confirmar = confirm(`¿Reservar cita el ${datosSlot.etiqueta} a las ${datosSlot.hora} con ${datosSlot.docNombre}?\n\nTu horario quedará bloqueado en estado pendiente de confirmación.`);
                 if (!confirmar) return;
 
                 try {
@@ -347,7 +449,7 @@
                     });
                     const data = await res.json();
                     if (data.ok) {
-                        panelAgendaVivo.classList.add('hidden');
+                        cambiarPestana('chat');
                         agregarMsg('asistente', data.mensaje_confirmacion);
                         agregarTarjetaCita(data.cita);
                     } else {
@@ -362,10 +464,9 @@
             function activarVistaChat(esNuevo) {
                 pasoRegistro.classList.add('hidden');
                 pasoChat.classList.remove('hidden');
-                btnToggleAgenda.classList.remove('hidden');
 
                 if (listaMensajes.children.length === 0) {
-                    const saludo = `¡Hola **${paciente.nombre}**! Soy el asistente de **${CLINICA_NOMBRE}**. Puedes preguntarme por tratamientos o tocar **📅 Reservar Cita** arriba para elegir tu horario disponible.`;
+                    const saludo = `¡Hola **${paciente.nombre}**! Soy el asistente de **${CLINICA_NOMBRE}**. Puedes hacerme cualquier pregunta aquí o tocar la pestaña **📅 Agenda y Horarios** arriba para reservar en 1 clic.`;
                     agregarMsg('asistente', saludo);
                     historial.push({ rol: 'asistente', texto: saludo });
                 }
@@ -376,17 +477,21 @@
                     if (selectDoctorAgenda && doctorPreseleccionado) {
                         selectDoctorAgenda.value = doctorPreseleccionado;
                     }
-                    cargarAgendaEnVivo(doctorPreseleccionado);
                     doctorPreseleccionado = '';
-                } else if (esNuevo && consultaPendiente) {
-                    const tmp = consultaPendiente;
-                    consultaPendiente = '';
-                    enviarConsulta(tmp);
+                    cambiarPestana('agenda');
+                } else {
+                    cambiarPestana('chat');
+                    if (esNuevo && consultaPendiente) {
+                        const tmp = consultaPendiente;
+                        consultaPendiente = '';
+                        enviarConsulta(tmp);
+                    }
                 }
             }
 
             async function enviarConsulta(texto) {
                 if (!texto || enviando) return;
+                cambiarPestana('chat');
                 enviando = true;
                 btnSend.disabled = true;
                 agregarMsg('usuario', texto);
@@ -472,16 +577,11 @@
                 enviarConsulta(t);
             });
 
-            btnToggleAgenda.addEventListener('click', () => {
-                if (panelAgendaVivo.classList.contains('hidden')) {
-                    cargarAgendaEnVivo(selectDoctorAgenda ? selectDoctorAgenda.value : '');
-                } else {
-                    panelAgendaVivo.classList.add('hidden');
-                }
-            });
-
-            btnCerrarAgenda.addEventListener('click', () => panelAgendaVivo.classList.add('hidden'));
-            chipVerHorarios.addEventListener('click', () => cargarAgendaEnVivo(selectDoctorAgenda ? selectDoctorAgenda.value : ''));
+            tabBtnChat.addEventListener('click', () => cambiarPestana('chat'));
+            tabBtnAgenda.addEventListener('click', () => cambiarPestana('agenda'));
+            btnVolverChat.addEventListener('click', () => cambiarPestana('chat'));
+            chipVerHorarios.addEventListener('click', () => cambiarPestana('agenda'));
+            btnRecargarAgenda.addEventListener('click', () => cargarAgendaEnVivo(selectDoctorAgenda ? selectDoctorAgenda.value : ''));
 
             if (selectDoctorAgenda) {
                 selectDoctorAgenda.addEventListener('change', () => cargarAgendaEnVivo(selectDoctorAgenda.value));
@@ -507,7 +607,7 @@
                     const docId = btn.dataset.docId;
                     if (paciente) {
                         if (selectDoctorAgenda) selectDoctorAgenda.value = docId;
-                        cargarAgendaEnVivo(docId);
+                        cambiarPestana('agenda');
                     } else {
                         abrirAgendaAlEntrar = true;
                         doctorPreseleccionado = docId;
