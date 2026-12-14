@@ -7,11 +7,13 @@ const {
     PacienteClinica,
     CitaClinica,
     BloqueoAgenda,
+    HistoriaClinica,
     Producto,
     Solicitud,
     hashPassword,
     verificarPassword,
-    generarPasswordTemporal
+    generarPasswordTemporal,
+    obtenerSiguienteNumeroPaciente
 } = require('../modelos/BaseDatos');
 const {
     cloudinaryEstaConfigurado,
@@ -26,6 +28,11 @@ const {
     asegurarDoctorPrincipal,
     agendarCitaPendiente
 } = require('../utilidades/agenda');
+const {
+    obtenerEstadoCuentaNormalizado,
+    obtenerConfigGlobal,
+    calcularSaldoCreditosMemoria
+} = require('../utilidades/creditos');
 
 function esc(str) {
     return String(str || '')
@@ -38,9 +45,7 @@ function esc(str) {
 
 function normalizarTelefonoEC(tel) {
     let limpio = String(tel || '').replace(/\D/g, '');
-    if (limpio.startsWith('09') && limpio.length === 10) {
-        limpio = '593' + limpio.substring(1);
-    }
+    if (limpio.startsWith('09') && limpio.length === 10) limpio = '593' + limpio.substring(1);
     return limpio;
 }
 
@@ -55,7 +60,7 @@ function obtenerWhatsAppForestadent() {
 }
 
 // ==========================================
-// 1. MIDDLEWARE DE SESIÓN UNIFICADA (ADMIN CLÍNICA O DOCTOR)
+// 1. MIDDLEWARES DE SESIÓN, ROL Y SOLO LECTURA
 // ==========================================
 async function verificarSesionClinica(req, res, next) {
     try {
@@ -64,23 +69,27 @@ async function verificarSesionClinica(req, res, next) {
         }
 
         const clinica = await Clinica.findById(req.session.clinicaId);
-        if (!clinica || !clinica.activo) {
+        const estado = obtenerEstadoCuentaNormalizado(clinica);
+        const esSoporte = Boolean(req.session.modoSoporteClinica);
+
+        if (!clinica || (estado === 'bloqueado' && !esSoporte)) {
             delete req.session.clinicaId;
             delete req.session.clinicaRol;
             delete req.session.doctorId;
-            return res.redirect('/mi-clinica/login?msg=Cuenta+pausada+o+no+disponible');
+            delete req.session.modoSoporteClinica;
+            return res.redirect('/mi-clinica/login?msg=Cuenta+suspendida+o+no+disponible');
         }
 
         const rol = req.session.clinicaRol || 'admin';
         req.clinica = clinica;
         req.rolClinica = rol;
+        req.estadoCuenta = estado;
+        req.esSoloLectura = estado === 'solo_lectura';
+        req.esModoSoporte = esSoporte;
         req.doctorActual = null;
 
         if (rol === 'doctor') {
-            const doctor = await DoctorClinica.findOne({
-                _id: req.session.doctorId,
-                clinica_id: clinica._id
-            });
+            const doctor = await DoctorClinica.findOne({ _id: req.session.doctorId, clinica_id: clinica._id });
             if (!doctor || !doctor.activo) {
                 delete req.session.clinicaId;
                 delete req.session.clinicaRol;
@@ -89,10 +98,10 @@ async function verificarSesionClinica(req, res, next) {
             }
             req.doctorActual = doctor;
 
-            if (doctor.debe_cambiar_password && req.path !== '/mi-clinica/cambiar-clave' && req.path !== '/mi-clinica/logout') {
+            if (!esSoporte && doctor.debe_cambiar_password && req.path !== '/mi-clinica/cambiar-clave' && req.path !== '/mi-clinica/logout') {
                 return res.redirect('/mi-clinica/cambiar-clave');
             }
-        } else if (clinica.debe_cambiar_password && req.path !== '/mi-clinica/cambiar-clave' && req.path !== '/mi-clinica/logout') {
+        } else if (!esSoporte && clinica.debe_cambiar_password && req.path !== '/mi-clinica/cambiar-clave' && req.path !== '/mi-clinica/logout' && req.path !== '/mi-clinica/salir-soporte') {
             return res.redirect('/mi-clinica/cambiar-clave');
         }
 
@@ -110,13 +119,22 @@ function soloAdminClinica(req, res, next) {
     next();
 }
 
+function requerirCuentaActiva(req, res, next) {
+    if (req.esSoloLectura && !req.esModoSoporte) {
+        req.session.alertaPanelClinica = {
+            tipo: 'error',
+            texto: '🟡 Tu cuenta está en Modo Solo Lectura: puedes consultar y exportar tus registros, pero las nuevas citas y cambios están pausados hasta reactivar tus compras con Forestadent Ecuador.'
+        };
+        return res.redirect(req.get('referer') || '/mi-clinica/panel');
+    }
+    next();
+}
+
 // ==========================================
-// 2. LOGIN UNIFICADO (ADMIN DE CLÍNICA O DOCTOR)
+// 2. LOGIN UNIFICADO, LOGOUT Y SALIDA DE SOPORTE
 // ==========================================
 router.get('/mi-clinica/login', (req, res) => {
-    if (req.session && req.session.clinicaId) {
-        return res.redirect('/mi-clinica/panel');
-    }
+    if (req.session && req.session.clinicaId) return res.redirect('/mi-clinica/panel');
 
     const mensajeError = req.query.msg
         ? `<div class="bg-red-50 border border-red-200 text-red-700 text-xs font-bold p-3.5 rounded-xl mb-5 flex items-center gap-2"><span>⚠️</span><span>${esc(req.query.msg)}</span></div>`
@@ -127,7 +145,7 @@ router.get('/mi-clinica/login', (req, res) => {
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Acceso Clientes Aliados | Panel IA Forestadent</title>
+        <title>Acceso Clientes Aliados | Panel ERP Forestadent</title>
         <script src="https://cdn.tailwindcss.com"></script>
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
         <style>body { font-family: 'Inter', sans-serif; }</style>
@@ -156,7 +174,7 @@ router.get('/mi-clinica/login', (req, res) => {
                         Ingresar a mi Panel →
                     </button>
                 </form>
-                <p class="text-[11px] text-slate-400 text-center mt-6">Ecosistema IA para clientes aliados de Forestadent Ecuador</p>
+                <p class="text-[11px] text-slate-400 text-center mt-6">Ecosistema Clínico e IA para aliados de Forestadent Ecuador</p>
             </div>
         </div>
     </body>
@@ -170,12 +188,13 @@ router.post('/mi-clinica/login', async (req, res) => {
 
         const clinica = await Clinica.findOne({ usuario_acceso: usuario });
         if (clinica && verificarPassword(password, clinica.password_hash)) {
-            if (!clinica.activo) {
-                return res.redirect('/mi-clinica/login?msg=Tu+cuenta+est%C3%A1+pausada.+Contacta+a+Forestadent+Ecuador.');
+            if (obtenerEstadoCuentaNormalizado(clinica) === 'bloqueado') {
+                return res.redirect('/mi-clinica/login?msg=Tu+cuenta+est%C3%A1+suspendida.+Contacta+a+Forestadent+Ecuador.');
             }
             req.session.clinicaId = clinica._id.toString();
             req.session.clinicaRol = 'admin';
             req.session.doctorId = null;
+            req.session.modoSoporteClinica = false;
             return res.redirect(clinica.debe_cambiar_password ? '/mi-clinica/cambiar-clave' : '/mi-clinica/panel');
         }
 
@@ -185,12 +204,13 @@ router.post('/mi-clinica/login', async (req, res) => {
                 return res.redirect('/mi-clinica/login?msg=Tu+usuario+de+doctor+est%C3%A1+pausado.');
             }
             const clinicaPadre = await Clinica.findById(doctor.clinica_id);
-            if (!clinicaPadre || !clinicaPadre.activo) {
-                return res.redirect('/mi-clinica/login?msg=La+cl%C3%ADnica+asociada+se+encuentra+pausada.');
+            if (!clinicaPadre || obtenerEstadoCuentaNormalizado(clinicaPadre) === 'bloqueado') {
+                return res.redirect('/mi-clinica/login?msg=La+cl%C3%ADnica+asociada+se+encuentra+suspendida.');
             }
             req.session.clinicaId = clinicaPadre._id.toString();
             req.session.clinicaRol = 'doctor';
             req.session.doctorId = doctor._id.toString();
+            req.session.modoSoporteClinica = false;
             return res.redirect(doctor.debe_cambiar_password ? '/mi-clinica/cambiar-clave' : '/mi-clinica/panel');
         }
 
@@ -205,11 +225,20 @@ router.get('/mi-clinica/logout', (req, res) => {
     delete req.session.clinicaId;
     delete req.session.clinicaRol;
     delete req.session.doctorId;
+    delete req.session.modoSoporteClinica;
     res.redirect('/mi-clinica/login');
 });
 
+router.get('/mi-clinica/salir-soporte', (req, res) => {
+    delete req.session.clinicaId;
+    delete req.session.clinicaRol;
+    delete req.session.doctorId;
+    delete req.session.modoSoporteClinica;
+    res.redirect('/admin/clinicas');
+});
+
 // ==========================================
-// 3. CAMBIO DE CONTRASEÑA (ADMIN O DOCTOR)
+// 3. CAMBIO DE CONTRASEÑA
 // ==========================================
 router.get('/mi-clinica/cambiar-clave', verificarSesionClinica, (req, res) => {
     const err = req.query.err
@@ -262,13 +291,8 @@ router.post('/mi-clinica/cambiar-clave', verificarSesionClinica, async (req, res
     try {
         const nueva = (req.body.nueva_password || '').trim();
         const confirmar = (req.body.confirmar_password || '').trim();
-
-        if (nueva.length < 6) {
-            return res.redirect('/mi-clinica/cambiar-clave?err=La+contrase%C3%B1a+debe+tener+al+menos+6+caracteres');
-        }
-        if (nueva !== confirmar) {
-            return res.redirect('/mi-clinica/cambiar-clave?err=Las+contrase%C3%B1as+no+coinciden');
-        }
+        if (nueva.length < 6) return res.redirect('/mi-clinica/cambiar-clave?err=M%C3%ADnimo+6+caracteres');
+        if (nueva !== confirmar) return res.redirect('/mi-clinica/cambiar-clave?err=Las+contrase%C3%B1as+no+coinciden');
 
         if (req.rolClinica === 'doctor') {
             req.doctorActual.password_hash = hashPassword(nueva);
@@ -279,16 +303,14 @@ router.post('/mi-clinica/cambiar-clave', verificarSesionClinica, async (req, res
             req.clinica.debe_cambiar_password = false;
             await req.clinica.save();
         }
-
         res.redirect('/mi-clinica/panel?ok=clave');
     } catch (error) {
-        console.error('❌ Error cambiando clave:', error);
         res.redirect('/mi-clinica/cambiar-clave?err=No+se+pudo+guardar+la+clave');
     }
 });
 
 // ==========================================
-// 4. KIT QR PNG Y EXPORTAR CSV
+// 4. KIT QR PNG Y EXPORTAR CSV (DISPONIBLE INCLUSO EN SOLO LECTURA)
 // ==========================================
 router.get('/mi-clinica/qr.png', verificarSesionClinica, (req, res) => {
     try {
@@ -297,11 +319,7 @@ router.get('/mi-clinica/qr.png', verificarSesionClinica, (req, res) => {
         if (req.query.download === '1') {
             res.setHeader('Content-Disposition', `attachment; filename="QR_${req.clinica.slug}.png"`);
         }
-        QRCode.toFileStream(res, urlPublica, {
-            width: 500,
-            margin: 2,
-            color: { dark: '#0B1120', light: '#FFFFFF' }
-        });
+        QRCode.toFileStream(res, urlPublica, { width: 500, margin: 2, color: { dark: '#0B1120', light: '#FFFFFF' } });
     } catch (e) {
         res.status(500).send('Error generando QR');
     }
@@ -313,13 +331,19 @@ router.get('/mi-clinica/pacientes/exportar-csv', verificarSesionClinica, async (
         if (req.rolClinica === 'doctor') {
             filtro.$or = [{ doctor_id: req.doctorActual._id }, { doctor_id: null }];
         }
-        const pacientes = await PacienteClinica.find(filtro).sort({ ultima_interaccion: -1 }).lean();
+        const pacientes = await PacienteClinica.find(filtro)
+            .select('numero_paciente nombre cedula telefono canal estado motivo notas fecha')
+            .sort({ ultima_interaccion: -1 })
+            .lean();
+
         const limpiar = (v) => `"${String(v || '').replace(/"/g, '""').replace(/\r?\n/g, ' ')}"`;
-        const lineas = [['Nombre', 'Telefono', 'Canal', 'Estado', 'Motivo', 'Notas', 'Fecha_Registro'].join(';')];
+        const lineas = [['N_Paciente', 'Nombre', 'Cedula', 'Telefono', 'Canal', 'Estado', 'Motivo', 'Notas', 'Fecha_Registro'].join(';')];
 
         for (const p of pacientes) {
             lineas.push([
+                p.numero_paciente || '',
                 limpiar(p.nombre),
+                limpiar(p.cedula),
                 limpiar(p.telefono),
                 limpiar(p.canal || 'web_ia'),
                 limpiar(p.estado || 'nuevo'),
@@ -363,32 +387,51 @@ router.get('/mi-clinica/panel', verificarSesionClinica, async (req, res) => {
         else if (filtroRango === 'pendientes') queryCitas.estado = 'pendiente_confirmacion';
 
         const queryPacientes = { clinica_id: c._id };
-        if (!esAdmin) {
-            queryPacientes.$or = [{ doctor_id: req.doctorActual._id }, { doctor_id: null }];
-        }
+        if (!esAdmin) queryPacientes.$or = [{ doctor_id: req.doctorActual._id }, { doctor_id: null }];
 
         const docHorarioId = esAdmin
             ? (req.query.doc_horario || String(doctores[0]._id))
             : String(req.doctorActual._id);
         const docHorario = doctores.find(d => String(d._id) === docHorarioId) || doctores[0];
 
-        const [citas, totalPendientesConf, pacientes, bloqueosDoc, catalogoProductos] = await Promise.all([
-            CitaClinica.find(queryCitas).sort({ fecha: 1, hora_inicio: 1 }).limit(150).lean(),
+        // Consultas estrictamente bajo demanda según pestaña + en paralelo
+        const [
+            citas,
+            totalPendientesConf,
+            pacientes,
+            bloqueosDoc,
+            catalogoProductos,
+            cfgGlobal,
+            aggFotos
+        ] = await Promise.all([
+            tabActual === 'agenda'
+                ? CitaClinica.find(queryCitas).sort({ fecha: 1, hora_inicio: 1 }).limit(150).lean()
+                : Promise.resolve([]),
             CitaClinica.countDocuments({
                 clinica_id: c._id,
                 estado: 'pendiente_confirmacion',
                 ...(esAdmin ? {} : { doctor_id: req.doctorActual._id })
             }),
-            PacienteClinica.find(queryPacientes).sort({ ultima_interaccion: -1, fecha: -1 }).limit(150).lean(),
-            BloqueoAgenda.find({
-                clinica_id: c._id,
-                doctor_id: docHorario._id,
-                fecha: { $gte: ahoraEC.fechaStr }
-            }).sort({ fecha: 1 }).lean(),
+            tabActual === 'pacientes'
+                ? PacienteClinica.find(queryPacientes).sort({ ultima_interaccion: -1, fecha: -1 }).limit(150).lean()
+                : Promise.resolve([]),
+            tabActual === 'horario'
+                ? BloqueoAgenda.find({ clinica_id: c._id, doctor_id: docHorario._id, fecha: { $gte: ahoraEC.fechaStr } }).sort({ fecha: 1 }).lean()
+                : Promise.resolve([]),
             tabActual === 'insumos'
-                ? Producto.find({ stock_actual: { $gt: 0 } }).sort({ categoria: 1, nombre: 1 }).limit(120).lean()
-                : Promise.resolve([])
+                ? Producto.find({ stock_actual: { $gt: 0 } }).select('codigo nombre categoria stock_actual').sort({ categoria: 1, nombre: 1 }).limit(120).lean()
+                : Promise.resolve([]),
+            obtenerConfigGlobal(),
+            HistoriaClinica.aggregate([
+                { $match: { clinica_id: c._id } },
+                { $project: { n: { $size: { $ifNull: ['$fotos', []] } } } },
+                { $group: { _id: null, total: { $sum: '$n' } } }
+            ])
         ]);
+
+        const saldoIA = calcularSaldoCreditosMemoria(c);
+        const fotosActivas = aggFotos[0]?.total || 0;
+        const pctFotos = saldoIA.limite_fotos > 0 ? Math.min(100, Math.round((fotosActivas / saldoIA.limite_fotos) * 100)) : 0;
 
         const urlPublica = `${obtenerUrlBase(req)}/c/${c.slug}`;
         const urlLogin = `${obtenerUrlBase(req)}/mi-clinica/login`;
@@ -399,13 +442,38 @@ router.get('/mi-clinica/panel', verificarSesionClinica, async (req, res) => {
         const pedidoEnviado = req.session.ultimoPedidoForestadent || null;
         delete req.session.ultimoPedidoForestadent;
 
+        const bannerSoporte = req.esModoSoporte ? `
+            <div class="mb-5 px-5 py-3 rounded-2xl bg-indigo-950 text-white border border-indigo-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-md">
+                <div class="text-xs font-bold">🛠️ Modo Soporte Forestadent — Estás viendo el panel de <span class="text-[#C5A059]">${esc(c.nombre)}</span> (${esc(req.estadoCuenta)}).</div>
+                <a href="/mi-clinica/salir-soporte" class="bg-[#C5A059] hover:bg-amber-500 text-[#0B1120] text-xs font-extrabold px-4 py-1.5 rounded-xl transition whitespace-nowrap">← Volver a Torre de Control</a>
+            </div>` : '';
+
+        const bannerSoloLectura = req.esSoloLectura ? `
+            <div class="mb-5 px-5 py-4 rounded-2xl bg-amber-50 border-2 border-amber-400 text-amber-950 flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-xs">
+                <div class="text-xs">
+                    <p class="font-extrabold text-sm">🟡 Cuenta en Modo Solo Lectura</p>
+                    <p class="mt-0.5 text-amber-900">Conservas acceso total para consultar y exportar tus registros de pacientes. Tu Asistente IA y el agendamiento en línea se reactivarán automáticamente al registrar tus próximas compras de insumos.</p>
+                </div>
+                <a href="/mi-clinica/panel?tab=insumos" class="bg-[#0B1120] hover:bg-slate-800 text-[#C5A059] text-xs font-extrabold px-4 py-2.5 rounded-xl whitespace-nowrap transition">📦 Pedir a Forestadent</a>
+            </div>` : '';
+
+        const bannerAnuncioGlobal = (cfgGlobal?.anuncio_activo && (cfgGlobal.anuncio_titulo || cfgGlobal.anuncio_texto)) ? `
+            <div class="mb-5 px-5 py-3.5 rounded-2xl bg-gradient-to-r from-[#0B1120] to-slate-800 text-white border-l-4 border-[#C5A059] flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+                <div class="text-xs">
+                    <span class="text-[10px] font-extrabold uppercase tracking-widest text-[#C5A059]">📢 Aviso Forestadent Ecuador</span>
+                    ${cfgGlobal.anuncio_titulo ? `<p class="font-extrabold text-sm mt-0.5">${esc(cfgGlobal.anuncio_titulo)}</p>` : ''}
+                    ${cfgGlobal.anuncio_texto ? `<p class="text-slate-300 mt-0.5">${esc(cfgGlobal.anuncio_texto)}</p>` : ''}
+                </div>
+                ${cfgGlobal.anuncio_url ? `<a href="${esc(cfgGlobal.anuncio_url)}" target="_blank" class="bg-[#C5A059] hover:bg-amber-500 text-[#0B1120] text-xs font-extrabold px-4 py-2 rounded-xl whitespace-nowrap transition">Ver detalle ↗</a>` : ''}
+            </div>` : '';
+
         let avisoSuperior = '';
         if (alertaFlash) {
-            avisoSuperior = `<div class="mb-6 px-5 py-3.5 rounded-2xl border text-xs font-bold ${alertaFlash.tipo === 'error' ? 'bg-red-50 border-red-200 text-red-800' : 'bg-emerald-50 border-emerald-200 text-emerald-900'}">${esc(alertaFlash.texto)}</div>`;
+            avisoSuperior = `<div class="mb-5 px-5 py-3.5 rounded-2xl border text-xs font-bold ${alertaFlash.tipo === 'error' ? 'bg-red-50 border-red-200 text-red-800' : 'bg-emerald-50 border-emerald-200 text-emerald-900'}">${esc(alertaFlash.texto)}</div>`;
         } else if (req.query.ok === 'clave') {
-            avisoSuperior = `<div class="mb-6 px-5 py-3.5 rounded-2xl border bg-emerald-50 border-emerald-200 text-emerald-900 text-xs font-bold">✅ Contraseña actualizada correctamente. ¡Bienvenido a tu panel!</div>`;
+            avisoSuperior = `<div class="mb-5 px-5 py-3.5 rounded-2xl border bg-emerald-50 border-emerald-200 text-emerald-900 text-xs font-bold">✅ Contraseña actualizada correctamente. ¡Bienvenido a tu panel!</div>`;
         } else if (req.query.err) {
-            avisoSuperior = `<div class="mb-6 px-5 py-3.5 rounded-2xl border bg-red-50 border-red-200 text-red-800 text-xs font-bold">⚠️ ${esc(req.query.err)}</div>`;
+            avisoSuperior = `<div class="mb-5 px-5 py-3.5 rounded-2xl border bg-red-50 border-red-200 text-red-800 text-xs font-bold">⚠️ ${esc(req.query.err)}</div>`;
         }
 
         const nombreUsuarioActivo = esAdmin ? (c.responsable || c.nombre) : req.doctorActual.nombre;
@@ -529,10 +597,13 @@ router.get('/mi-clinica/panel', verificarSesionClinica, async (req, res) => {
                         : '<span class="text-[10px] font-bold bg-sky-50 text-sky-700 px-2 py-0.5 rounded-md">Web IA</span>';
 
                 return `
-                <tr class="border-b border-slate-100 hover:bg-slate-50/80 transition fila-pac" data-q="${esc((p.nombre + ' ' + p.telefono + ' ' + (p.motivo || '')).toLowerCase())}">
+                <tr class="border-b border-slate-100 hover:bg-slate-50/80 transition fila-pac" data-q="${esc(((p.numero_paciente || '') + ' ' + p.nombre + ' ' + (p.cedula || '') + ' ' + p.telefono + ' ' + (p.motivo || '')).toLowerCase())}">
                     <td class="px-4 py-3.5">
-                        <div class="font-bold text-xs text-slate-900">${esc(p.nombre)}</div>
-                        <div class="text-[11px] font-mono text-slate-500">${esc(p.telefono)} · ${esc(fechaTxt)}</div>
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            ${p.numero_paciente ? `<span class="text-[10px] font-mono font-extrabold bg-[#0B1120] text-[#C5A059] px-1.5 py-0.5 rounded">#${p.numero_paciente}</span>` : ''}
+                            <span class="font-bold text-xs text-slate-900">${esc(p.nombre)}</span>
+                        </div>
+                        <div class="text-[11px] font-mono text-slate-500 mt-0.5">${esc(p.telefono)}${p.cedula ? ` · CI: ${esc(p.cedula)}` : ''} · ${esc(fechaTxt)}</div>
                         <div class="mt-1">${badgeCanal}</div>
                     </td>
                     <td class="px-4 py-3.5 text-xs text-slate-700 max-w-xs">
@@ -540,11 +611,13 @@ router.get('/mi-clinica/panel', verificarSesionClinica, async (req, res) => {
                         ${p.notas ? `<p class="text-[11px] text-amber-800 bg-amber-50 px-2 py-0.5 rounded mt-1 inline-block">📝 ${esc(p.notas)}</p>` : ''}
                     </td>
                     <td class="px-4 py-3.5">
-                        <form action="/mi-clinica/paciente/${p._id}/actualizar" method="POST" class="flex flex-col gap-1.5 min-w-[160px]">
+                        <form action="/mi-clinica/paciente/${p._id}/actualizar" method="POST" class="flex flex-col gap-1.5 min-w-[165px]">
                             <select name="estado" onchange="this.form.submit()" class="text-xs font-bold border border-slate-300 rounded-lg px-2 py-1.5 bg-white">
                                 <option value="nuevo" ${p.estado === 'nuevo' ? 'selected' : ''}>🟡 Nuevo</option>
                                 <option value="contactado" ${p.estado === 'contactado' ? 'selected' : ''}>🔵 Contactado</option>
                                 <option value="agendado" ${p.estado === 'agendado' ? 'selected' : ''}>🟢 Agendado</option>
+                                <option value="en_tratamiento" ${p.estado === 'en_tratamiento' ? 'selected' : ''}>🦷 En Tratamiento</option>
+                                <option value="finalizado" ${p.estado === 'finalizado' ? 'selected' : ''}>🏁 Finalizado</option>
                                 <option value="descartado" ${p.estado === 'descartado' ? 'selected' : ''}>⚪ Cerrado</option>
                             </select>
                             <div class="flex gap-1">
@@ -574,16 +647,17 @@ router.get('/mi-clinica/panel', verificarSesionClinica, async (req, res) => {
                     <div>
                         <span class="inline-block text-[10px] font-extrabold uppercase tracking-widest text-[#C5A059] bg-[#0B1120] px-3 py-1 rounded-full mb-2">Mini-CRM Clínico</span>
                         <h1 class="text-2xl font-extrabold text-slate-900">Base de Pacientes e Historial IA (${pacientes.length})</h1>
-                        <p class="text-xs text-slate-500 mt-0.5">Lee cada conversación que tuvieron tus pacientes con la IA antes de atenderlos.</p>
+                        <p class="text-xs text-slate-500 mt-0.5">Cada paciente recibe un número de ficha correlativo automático para su futuro Portal del Paciente.</p>
                     </div>
                     <a href="/mi-clinica/pacientes/exportar-csv" class="bg-[#0B1120] hover:bg-slate-800 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xs transition">⬇️ Exportar Base (.CSV)</a>
                 </div>
 
                 <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 mb-6">
                     <h2 class="text-xs font-extrabold text-slate-800 uppercase tracking-wider mb-3">➕ Registrar Paciente Manualmente</h2>
-                    <form action="/mi-clinica/paciente/crear" method="POST" class="grid grid-cols-1 md:grid-cols-4 gap-3">
+                    <form action="/mi-clinica/paciente/crear" method="POST" class="grid grid-cols-1 md:grid-cols-5 gap-3">
                         <input type="text" name="nombre" required placeholder="Nombre completo *" class="border border-slate-300 rounded-xl px-3 py-2 text-xs">
                         <input type="text" name="telefono" required placeholder="WhatsApp (099...) *" class="border border-slate-300 rounded-xl px-3 py-2 text-xs">
+                        <input type="text" name="cedula" placeholder="Cédula / Pasaporte (opc.)" class="border border-slate-300 rounded-xl px-3 py-2 text-xs">
                         <input type="text" name="motivo" placeholder="Tratamiento / interés" class="border border-slate-300 rounded-xl px-3 py-2 text-xs">
                         <button type="submit" class="bg-[#0B1120] hover:bg-slate-800 text-[#C5A059] font-extrabold text-xs uppercase rounded-xl px-4 py-2 transition">Guardar Paciente</button>
                     </form>
@@ -591,13 +665,13 @@ router.get('/mi-clinica/panel', verificarSesionClinica, async (req, res) => {
 
                 <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
                     <div class="p-4 border-b border-slate-100 bg-slate-50/70">
-                        <input type="text" id="buscarPac" onkeyup="filtrarPacientes()" placeholder="🔍 Buscar por nombre, teléfono o motivo..." class="w-full md:w-96 border border-slate-300 bg-white rounded-xl px-3.5 py-2 text-xs outline-none focus:border-[#C5A059]">
+                        <input type="text" id="buscarPac" onkeyup="filtrarPacientes()" placeholder="🔍 Buscar por N° ficha, nombre, cédula o teléfono..." class="w-full md:w-96 border border-slate-300 bg-white rounded-xl px-3.5 py-2 text-xs outline-none focus:border-[#C5A059]">
                     </div>
                     <div class="overflow-x-auto">
                         <table class="w-full text-left border-collapse">
                             <thead>
                                 <tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-extrabold text-slate-400 uppercase">
-                                    <th class="px-4 py-3">Paciente / Canal</th>
+                                    <th class="px-4 py-3">Paciente / N° Ficha</th>
                                     <th class="px-4 py-3">Consulta / Notas</th>
                                     <th class="px-4 py-3">Seguimiento</th>
                                     <th class="px-4 py-3 text-right">Conversación</th>
@@ -872,12 +946,26 @@ router.get('/mi-clinica/panel', verificarSesionClinica, async (req, res) => {
                     </a>
                 </div>` : '';
 
+            const tarjetaNivelBeneficio = !saldoIA.es_top ? `
+                <div class="bg-amber-50/90 border border-amber-200 rounded-2xl p-4 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="text-xs text-amber-950">
+                        <p class="font-extrabold">👑 Duplica tus créditos IA gratis con tus compras</p>
+                        <p class="mt-0.5 text-amber-900">Actualmente eres <strong>Aliado Regular (${saldoIA.limite} créditos IA · ${saldoIA.limite_fotos} fotos/mes)</strong>. Manteniendo compras frecuentes en Forestadent Ecuador subes a <strong>Cliente Top (500 créditos IA · 150 fotos/mes)</strong> sin mensualidad.</p>
+                    </div>
+                    <span class="text-[11px] font-extrabold bg-[#0B1120] text-[#C5A059] px-3 py-1.5 rounded-xl whitespace-nowrap">250 → 500 créditos</span>
+                </div>` : `
+                <div class="bg-emerald-50/80 border border-emerald-200 rounded-2xl p-4 mb-6 text-xs text-emerald-950">
+                    <p class="font-extrabold">👑 Beneficio Activo: Cliente Top Forestadent</p>
+                    <p class="mt-0.5 text-emerald-800">Disfrutas del cupo máximo bonificado: <strong>${saldoIA.limite} créditos IA/mes</strong> y <strong>${saldoIA.limite_fotos} fotos clínicas activas</strong> incluidos por tu fidelidad.</p>
+                </div>`;
+
             contenidoTab = `
                 <div class="mb-6">
                     <span class="inline-block text-[10px] font-extrabold uppercase tracking-widest text-[#C5A059] bg-[#0B1120] px-3 py-1 rounded-full mb-2">Abastecimiento Directo B2B</span>
                     <h1 class="text-2xl font-extrabold text-slate-900">Pedir Insumos a Forestadent Ecuador</h1>
                     <p class="text-xs text-slate-500 mt-0.5">Solicita brackets, arcos, tubos o accesorios alemanes. Tu pedido entra directo a nuestra bandeja de despacho.</p>
                 </div>
+                ${tarjetaNivelBeneficio}
                 ${alertaPedido}
                 <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-6">
                     <form action="/mi-clinica/pedir-insumos" method="POST" id="formPedidoForesta" class="space-y-4">
@@ -960,12 +1048,14 @@ router.get('/mi-clinica/panel', verificarSesionClinica, async (req, res) => {
             ? 'flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-[#C5A059] text-[#0B1120] font-extrabold shadow-md transition'
             : 'flex items-center justify-between px-3.5 py-2.5 rounded-xl text-slate-300 hover:bg-white/10 hover:text-white font-semibold transition';
 
+        const colorBarraIA = saldoIA.porcentaje >= 90 ? 'bg-red-500' : saldoIA.porcentaje >= 75 ? 'bg-amber-400' : 'bg-emerald-400';
+
         res.send(`<!DOCTYPE html>
         <html lang="es">
         <head>
             <meta charset="UTF-8">
             <meta name="viewport" content="width=device-width, initial-scale=1.0">
-            <title>Panel IA | ${esc(c.nombre)}</title>
+            <title>Panel ERP & IA | ${esc(c.nombre)}</title>
             <script src="https://cdn.tailwindcss.com"></script>
             <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
             <style>
@@ -990,7 +1080,7 @@ router.get('/mi-clinica/panel', verificarSesionClinica, async (req, res) => {
 
             <aside id="sbClinica" class="fixed top-0 left-0 h-screen w-64 bg-[#0B1120] text-white border-r border-white/10 z-50 flex flex-col justify-between transform -translate-x-full lg:translate-x-0 transition-transform duration-200 shadow-2xl">
                 <div class="p-4 border-b border-white/10">
-                    <div class="flex items-center gap-3 mb-2">
+                    <div class="flex items-center gap-3">
                         ${c.logo_url
                             ? `<img src="${esc(c.logo_url)}" alt="${esc(c.nombre)}" class="h-12 w-12 rounded-xl object-contain bg-white p-1 flex-shrink-0">`
                             : `<div class="h-12 w-12 rounded-xl bg-[#C5A059] text-[#0B1120] font-extrabold text-lg flex items-center justify-center flex-shrink-0">${esc((c.nombre || 'C').charAt(0).toUpperCase())}</div>`}
@@ -1023,6 +1113,30 @@ router.get('/mi-clinica/panel', verificarSesionClinica, async (req, res) => {
                         <span class="flex items-center gap-2.5"><span>📦</span><span>Pedir a Forestadent</span></span>
                     </a>
                     ${esAdmin ? `<a href="/mi-clinica/panel?tab=config" class="${navItemCls('config')}"><span class="flex items-center gap-2.5"><span>⚙️</span><span>Web, Logo e IA</span></span></a>` : ''}
+
+                    <!-- Medidor Visible de Nivel y Créditos IA -->
+                    <div class="mt-4 mx-1 p-3 rounded-xl bg-white/5 border border-white/10 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[10px] font-extrabold uppercase tracking-wider ${saldoIA.es_top ? 'text-[#C5A059]' : 'text-slate-300'}">${saldoIA.es_top ? '👑 Cliente Top' : '⭐ Aliado Regular'}</span>
+                            <span class="text-[10px] font-mono text-slate-400">${saldoIA.ym}</span>
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-[10px] font-bold mb-1">
+                                <span class="text-slate-300">Créditos IA</span>
+                                <span class="text-white">${saldoIA.usados} / ${saldoIA.limite}</span>
+                            </div>
+                            <div class="w-full h-1.5 bg-white/10 rounded-full overflow-hidden">
+                                <div class="${colorBarraIA} h-full" style="width:${saldoIA.porcentaje}%"></div>
+                            </div>
+                        </div>
+                        <div class="flex justify-between text-[10px] text-slate-400">
+                            <span>📸 Fotos activas</span>
+                            <span class="text-slate-200 font-bold">${fotosActivas} / ${saldoIA.limite_fotos} (${pctFotos}%)</span>
+                        </div>
+                        ${!saldoIA.es_top
+                            ? `<a href="/mi-clinica/panel?tab=insumos" class="block text-center text-[10px] font-extrabold text-[#C5A059] hover:underline pt-0.5">${saldoIA.porcentaje >= 75 ? '⚡ Sube a Top (500 cr.) →' : 'Más compras = 500 créditos →'}</a>`
+                            : '<p class="text-[9px] text-slate-400 text-center">Bonificado por Forestadent Ecuador</p>'}
+                    </div>
                 </nav>
 
                 <div class="p-4 border-t border-white/10 bg-black/25 space-y-2.5 text-xs">
@@ -1032,12 +1146,15 @@ router.get('/mi-clinica/panel', verificarSesionClinica, async (req, res) => {
                     </div>
                     <div class="grid grid-cols-2 gap-2">
                         <a href="/mi-clinica/cambiar-clave" class="text-center py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-[11px] transition">🔑 Clave</a>
-                        <a href="/mi-clinica/logout" onclick="return confirm('¿Cerrar sesión?');" class="text-center py-2 rounded-xl bg-red-500/20 hover:bg-red-600 text-red-200 hover:text-white font-bold text-[11px] border border-red-500/30 transition">🚪 Salir</a>
+                        <a href="${req.esModoSoporte ? '/mi-clinica/salir-soporte' : '/mi-clinica/logout'}" ${req.esModoSoporte ? '' : `onclick="return confirm('¿Cerrar sesión?');"`} class="text-center py-2 rounded-xl bg-red-500/20 hover:bg-red-600 text-red-200 hover:text-white font-bold text-[11px] border border-red-500/30 transition">${req.esModoSoporte ? '← Admin' : '🚪 Salir'}</a>
                     </div>
                 </div>
             </aside>
 
             <main class="max-w-7xl mx-auto">
+                ${bannerSoporte}
+                ${bannerSoloLectura}
+                ${bannerAnuncioGlobal}
                 ${avisoSuperior}
                 ${contenidoTab}
             </main>
@@ -1062,7 +1179,7 @@ router.get('/mi-clinica/panel', verificarSesionClinica, async (req, res) => {
 // ==========================================
 // 6. ACCIONES DE AGENDA, CITAS, HORARIOS Y BLOQUEOS
 // ==========================================
-router.post('/mi-clinica/cita/crear', verificarSesionClinica, async (req, res) => {
+router.post('/mi-clinica/cita/crear', verificarSesionClinica, requerirCuentaActiva, async (req, res) => {
     try {
         const doctorId = req.rolClinica === 'doctor' ? req.doctorActual._id : req.body.doctor_id;
         const resultado = await agendarCitaPendiente({
@@ -1094,7 +1211,7 @@ router.post('/mi-clinica/cita/crear', verificarSesionClinica, async (req, res) =
     }
 });
 
-router.post('/mi-clinica/cita/:id/estado', verificarSesionClinica, async (req, res) => {
+router.post('/mi-clinica/cita/:id/estado', verificarSesionClinica, requerirCuentaActiva, async (req, res) => {
     try {
         const validos = ['pendiente_confirmacion', 'confirmada', 'atendida', 'cancelada'];
         if (!validos.includes(req.body.estado)) return res.redirect('/mi-clinica/panel?tab=agenda');
@@ -1115,7 +1232,7 @@ router.post('/mi-clinica/cita/:id/estado', verificarSesionClinica, async (req, r
     }
 });
 
-router.post('/mi-clinica/horario/guardar', verificarSesionClinica, async (req, res) => {
+router.post('/mi-clinica/horario/guardar', verificarSesionClinica, requerirCuentaActiva, async (req, res) => {
     try {
         const targetId = req.rolClinica === 'doctor' ? req.doctorActual._id : req.body.doctor_id;
         let dias = req.body.dias_laborales || [];
@@ -1142,7 +1259,7 @@ router.post('/mi-clinica/horario/guardar', verificarSesionClinica, async (req, r
     }
 });
 
-router.post('/mi-clinica/bloqueo/crear', verificarSesionClinica, async (req, res) => {
+router.post('/mi-clinica/bloqueo/crear', verificarSesionClinica, requerirCuentaActiva, async (req, res) => {
     try {
         const targetId = req.rolClinica === 'doctor' ? req.doctorActual._id : req.body.doctor_id;
         const todoElDia = req.body.todo_el_dia === '1';
@@ -1163,7 +1280,7 @@ router.post('/mi-clinica/bloqueo/crear', verificarSesionClinica, async (req, res
     }
 });
 
-router.post('/mi-clinica/bloqueo/:id/eliminar', verificarSesionClinica, async (req, res) => {
+router.post('/mi-clinica/bloqueo/:id/eliminar', verificarSesionClinica, requerirCuentaActiva, async (req, res) => {
     try {
         const filtro = { _id: req.params.id, clinica_id: req.clinica._id };
         if (req.rolClinica === 'doctor') filtro.doctor_id = req.doctorActual._id;
@@ -1177,35 +1294,39 @@ router.post('/mi-clinica/bloqueo/:id/eliminar', verificarSesionClinica, async (r
 // ==========================================
 // 7. PACIENTES, DOCTORES, PEDIDOS B2B Y CONFIGURACIÓN
 // ==========================================
-router.post('/mi-clinica/paciente/crear', verificarSesionClinica, async (req, res) => {
+router.post('/mi-clinica/paciente/crear', verificarSesionClinica, requerirCuentaActiva, async (req, res) => {
     try {
         const nombre = (req.body.nombre || '').trim();
         const telefono = normalizarTelefonoEC(req.body.telefono);
+        const cedula = (req.body.cedula || '').trim();
         if (!nombre || telefono.length < 7) {
             req.session.alertaPanelClinica = { tipo: 'error', texto: 'Ingresa nombre y WhatsApp válido.' };
             return res.redirect('/mi-clinica/panel?tab=pacientes');
         }
 
+        const numPac = await obtenerSiguienteNumeroPaciente(req.clinica._id);
         await new PacienteClinica({
             clinica_id: req.clinica._id,
             clinica_slug: req.clinica.slug,
             doctor_id: req.rolClinica === 'doctor' ? req.doctorActual._id : null,
+            numero_paciente: numPac,
             nombre,
             telefono,
+            cedula,
             canal: 'manual',
             motivo: (req.body.motivo || 'Registrado manualmente').trim()
         }).save();
 
-        req.session.alertaPanelClinica = { tipo: 'ok', texto: `✅ Paciente ${nombre} agregado a tu base.` };
+        req.session.alertaPanelClinica = { tipo: 'ok', texto: `✅ Paciente ${nombre} agregado (Ficha #${numPac}).` };
         res.redirect('/mi-clinica/panel?tab=pacientes');
     } catch (e) {
         res.redirect('/mi-clinica/panel?tab=pacientes');
     }
 });
 
-router.post('/mi-clinica/paciente/:id/actualizar', verificarSesionClinica, async (req, res) => {
+router.post('/mi-clinica/paciente/:id/actualizar', verificarSesionClinica, requerirCuentaActiva, async (req, res) => {
     try {
-        const validos = ['nuevo', 'contactado', 'agendado', 'descartado'];
+        const validos = ['nuevo', 'contactado', 'agendado', 'en_tratamiento', 'finalizado', 'descartado'];
         const update = {};
         if (validos.includes(req.body.estado)) update.estado = req.body.estado;
         if (typeof req.body.notas === 'string') update.notas = req.body.notas.trim();
@@ -1220,7 +1341,7 @@ router.post('/mi-clinica/paciente/:id/actualizar', verificarSesionClinica, async
     }
 });
 
-router.post('/mi-clinica/doctores/crear', verificarSesionClinica, soloAdminClinica, async (req, res) => {
+router.post('/mi-clinica/doctores/crear', verificarSesionClinica, soloAdminClinica, requerirCuentaActiva, async (req, res) => {
     try {
         const nombre = (req.body.nombre || '').trim();
         if (!nombre) return res.redirect('/mi-clinica/panel?tab=doctores');
@@ -1228,7 +1349,7 @@ router.post('/mi-clinica/doctores/crear', verificarSesionClinica, soloAdminClini
         const baseUser = crearUsuarioLimpio(req.body.usuario_acceso || `${nombre}.${req.clinica.slug.slice(0, 8)}`);
         let usuarioFinal = baseUser;
         let cont = 2;
-        while (await DoctorClinica.findOne({ usuario_acceso: usuarioFinal }) || await Clinica.findOne({ usuario_acceso: usuarioFinal })) {
+        while (await DoctorClinica.exists({ usuario_acceso: usuarioFinal }) || await Clinica.exists({ usuario_acceso: usuarioFinal })) {
             usuarioFinal = `${baseUser}${cont++}`;
         }
 
@@ -1250,11 +1371,7 @@ router.post('/mi-clinica/doctores/crear', verificarSesionClinica, soloAdminClini
 
         const urlLogin = `${obtenerUrlBase(req)}/mi-clinica/login`;
         req.session.ultimaCredencialDoctor = {
-            nombre,
-            sillon,
-            telefono,
-            usuario: usuarioFinal,
-            passwordTemp,
+            nombre, sillon, telefono, usuario: usuarioFinal, passwordTemp,
             mensajeWa: `¡Hola ${nombre}! Ya activamos tu mini-panel de agenda en *${req.clinica.nombre}* (${sillon}).\n\n🔐 Ingreso: ${urlLogin}\n👤 Usuario: ${usuarioFinal}\n🔑 Clave temporal: ${passwordTemp}\n\nAl entrar te pedirá crear tu contraseña personal.`
         };
         res.redirect('/mi-clinica/panel?tab=doctores');
@@ -1264,18 +1381,15 @@ router.post('/mi-clinica/doctores/crear', verificarSesionClinica, soloAdminClini
     }
 });
 
-router.post('/mi-clinica/doctores/:id/estado', verificarSesionClinica, soloAdminClinica, async (req, res) => {
+router.post('/mi-clinica/doctores/:id/estado', verificarSesionClinica, soloAdminClinica, requerirCuentaActiva, async (req, res) => {
     try {
         const doc = await DoctorClinica.findOne({ _id: req.params.id, clinica_id: req.clinica._id });
-        if (doc) {
-            doc.activo = !doc.activo;
-            await doc.save();
-        }
+        if (doc) { doc.activo = !doc.activo; await doc.save(); }
         res.redirect('/mi-clinica/panel?tab=doctores');
     } catch (e) { res.redirect('/mi-clinica/panel?tab=doctores'); }
 });
 
-router.post('/mi-clinica/doctores/:id/reset-clave', verificarSesionClinica, soloAdminClinica, async (req, res) => {
+router.post('/mi-clinica/doctores/:id/reset-clave', verificarSesionClinica, soloAdminClinica, requerirCuentaActiva, async (req, res) => {
     try {
         const doc = await DoctorClinica.findOne({ _id: req.params.id, clinica_id: req.clinica._id });
         if (doc) {
@@ -1285,11 +1399,8 @@ router.post('/mi-clinica/doctores/:id/reset-clave', verificarSesionClinica, solo
             await doc.save();
             const urlLogin = `${obtenerUrlBase(req)}/mi-clinica/login`;
             req.session.ultimaCredencialDoctor = {
-                nombre: doc.nombre,
-                sillon: doc.sillon,
-                telefono: doc.telefono_whatsapp,
-                usuario: doc.usuario_acceso,
-                passwordTemp,
+                nombre: doc.nombre, sillon: doc.sillon, telefono: doc.telefono_whatsapp,
+                usuario: doc.usuario_acceso, passwordTemp,
                 mensajeWa: `Hola ${doc.nombre}, tu nueva contraseña temporal para tu agenda en *${req.clinica.nombre}*:\n\n🔐 ${urlLogin}\n👤 Usuario: ${doc.usuario_acceso}\n🔑 Clave temporal: ${passwordTemp}`
             };
         }
@@ -1297,16 +1408,15 @@ router.post('/mi-clinica/doctores/:id/reset-clave', verificarSesionClinica, solo
     } catch (e) { res.redirect('/mi-clinica/panel?tab=doctores'); }
 });
 
-router.post('/mi-clinica/doctores/:id/eliminar', verificarSesionClinica, soloAdminClinica, async (req, res) => {
+router.post('/mi-clinica/doctores/:id/eliminar', verificarSesionClinica, soloAdminClinica, requerirCuentaActiva, async (req, res) => {
     try {
         const total = await DoctorClinica.countDocuments({ clinica_id: req.clinica._id });
-        if (total > 1) {
-            await DoctorClinica.findOneAndDelete({ _id: req.params.id, clinica_id: req.clinica._id });
-        }
+        if (total > 1) await DoctorClinica.findOneAndDelete({ _id: req.params.id, clinica_id: req.clinica._id });
         res.redirect('/mi-clinica/panel?tab=doctores');
     } catch (e) { res.redirect('/mi-clinica/panel?tab=doctores'); }
 });
 
+// Pedir insumos permanece SIEMPRE habilitado (incluso en Solo Lectura) para reactivar compras
 router.post('/mi-clinica/pedir-insumos', verificarSesionClinica, async (req, res) => {
     try {
         let cantidades = req.body.cantidades || [];
@@ -1327,9 +1437,7 @@ router.post('/mi-clinica/pedir-insumos', verificarSesionClinica, async (req, res
         }
 
         const notas = String(req.body.notas_pedido || '').trim();
-        if (notas) {
-            items.push({ cantidad: 1, producto: `NOTA DE ENTREGA: ${notas}` });
-        }
+        if (notas) items.push({ cantidad: 1, producto: `NOTA DE ENTREGA: ${notas}` });
 
         const solicitante = req.rolClinica === 'doctor'
             ? `${req.doctorActual.nombre} (${req.clinica.nombre})`
@@ -1359,7 +1467,7 @@ router.post('/mi-clinica/pedir-insumos', verificarSesionClinica, async (req, res
     }
 });
 
-router.post('/mi-clinica/guardar-config', verificarSesionClinica, soloAdminClinica, manejarSubidaImagen('logo_archivo'), async (req, res) => {
+router.post('/mi-clinica/guardar-config', verificarSesionClinica, soloAdminClinica, requerirCuentaActiva, manejarSubidaImagen('logo_archivo'), async (req, res) => {
     try {
         const c = req.clinica;
         c.nombre = (req.body.nombre || c.nombre).trim();
@@ -1393,7 +1501,7 @@ router.post('/mi-clinica/guardar-config', verificarSesionClinica, soloAdminClini
                 c.logo_url = subido.url;
                 c.logo_public_id = subido.public_id;
             } else {
-                mensajeOk = '✅ Datos guardados. La subida de archivo de logo se activará cuando CLOUDINARY_URL esté configurada en Render.';
+                mensajeOk = '✅ Datos guardados. La subida de logo se activará cuando CLOUDINARY_URL esté configurada en Render.';
             }
         } else if (typeof req.body.logo_url === 'string') {
             const nuevaUrl = req.body.logo_url.trim();
