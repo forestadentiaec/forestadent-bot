@@ -394,7 +394,6 @@ router.get('/mi-clinica/panel', verificarSesionClinica, async (req, res) => {
             : String(req.doctorActual._id);
         const docHorario = doctores.find(d => String(d._id) === docHorarioId) || doctores[0];
 
-        // Consultas estrictamente bajo demanda según pestaña + en paralelo
         const [
             citas,
             totalPendientesConf,
@@ -628,6 +627,7 @@ router.get('/mi-clinica/panel', verificarSesionClinica, async (req, res) => {
                     </td>
                     <td class="px-4 py-3.5 text-right whitespace-nowrap">
                         <div class="flex justify-end gap-1.5">
+                            <a href="/mi-clinica/paciente/${p._id}/expediente" class="bg-[#0B1120] hover:bg-slate-800 text-[#C5A059] text-[11px] font-extrabold px-3 py-1.5 rounded-lg transition">📋 Expediente</a>
                             <button type="button" onclick="verHistorialChat(${idx})" class="bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 text-[11px] font-bold px-3 py-1.5 rounded-lg transition">💬 Chat (${cantMsgs})</button>
                             <a href="${linkWa}" target="_blank" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold px-3 py-1.5 rounded-lg transition">WhatsApp</a>
                         </div>
@@ -647,7 +647,7 @@ router.get('/mi-clinica/panel', verificarSesionClinica, async (req, res) => {
                     <div>
                         <span class="inline-block text-[10px] font-extrabold uppercase tracking-widest text-[#C5A059] bg-[#0B1120] px-3 py-1 rounded-full mb-2">Mini-CRM Clínico</span>
                         <h1 class="text-2xl font-extrabold text-slate-900">Base de Pacientes e Historial IA (${pacientes.length})</h1>
-                        <p class="text-xs text-slate-500 mt-0.5">Cada paciente recibe un número de ficha correlativo automático para su futuro Portal del Paciente.</p>
+                        <p class="text-xs text-slate-500 mt-0.5">Abre el expediente clínico de cualquier paciente para evoluciones, odontograma, fotos y PDFs firmados.</p>
                     </div>
                     <a href="/mi-clinica/pacientes/exportar-csv" class="bg-[#0B1120] hover:bg-slate-800 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xs transition">⬇️ Exportar Base (.CSV)</a>
                 </div>
@@ -674,7 +674,7 @@ router.get('/mi-clinica/panel', verificarSesionClinica, async (req, res) => {
                                     <th class="px-4 py-3">Paciente / N° Ficha</th>
                                     <th class="px-4 py-3">Consulta / Notas</th>
                                     <th class="px-4 py-3">Seguimiento</th>
-                                    <th class="px-4 py-3 text-right">Conversación</th>
+                                    <th class="px-4 py-3 text-right">Expediente y Chat</th>
                                 </tr>
                             </thead>
                             <tbody>${filasPac}</tbody>
@@ -848,6 +848,7 @@ router.get('/mi-clinica/panel', verificarSesionClinica, async (req, res) => {
                     </td>
                     <td class="px-4 py-3.5 text-right whitespace-nowrap">
                         <div class="flex justify-end gap-1.5">
+                            <a href="/mi-clinica/mi-firma?doc_id=${d._id}" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-[11px] font-bold px-2.5 py-1.5 rounded-lg">✍️ Firma</a>
                             <a href="/mi-clinica/panel?tab=horario&doc_horario=${d._id}" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold px-2.5 py-1.5 rounded-lg">🕒 Horario</a>
                             <form action="/mi-clinica/doctores/${d._id}/reset-clave" method="POST" onsubmit="return confirm('¿Generar nueva clave temporal para ${esc(d.nombre)}?');"><button type="submit" class="bg-[#0B1120] text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg">🔑 Clave</button></form>
                             <form action="/mi-clinica/doctores/${d._id}/estado" method="POST"><button type="submit" class="bg-amber-100 text-amber-800 text-[11px] font-bold px-2.5 py-1.5 rounded-lg">${d.activo ? '⏸' : '▶'}</button></form>
@@ -860,7 +861,7 @@ router.get('/mi-clinica/panel', verificarSesionClinica, async (req, res) => {
                 <div class="mb-6">
                     <span class="inline-block text-[10px] font-extrabold uppercase tracking-widest text-[#C5A059] bg-[#0B1120] px-3 py-1 rounded-full mb-2">Equipo Clínico</span>
                     <h1 class="text-2xl font-extrabold text-slate-900">Doctores y Sillones de Atención (${doctores.length})</h1>
-                    <p class="text-xs text-slate-500 mt-0.5">Cada especialista recibe su propio usuario y mini-panel para administrar su agenda y citas.</p>
+                    <p class="text-xs text-slate-500 mt-0.5">Cada especialista recibe su propio usuario, firma precargada y mini-panel para administrar su agenda y citas.</p>
                 </div>
                 ${bloqueCredDoc}
                 <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 mb-6">
@@ -1102,6 +1103,9 @@ router.get('/mi-clinica/panel', verificarSesionClinica, async (req, res) => {
                     </a>
                     <a href="/mi-clinica/panel?tab=horario" class="${navItemCls('horario')}">
                         <span class="flex items-center gap-2.5"><span>🕒</span><span>Horarios y Bloqueos</span></span>
+                    </a>
+                    <a href="/mi-clinica/mi-firma" class="flex items-center justify-between px-3.5 py-2.5 rounded-xl text-slate-300 hover:bg-white/10 hover:text-white font-semibold transition">
+                        <span class="flex items-center gap-2.5"><span>✍️</span><span>Mi Firma y Sello</span></span>
                     </a>
                     ${esAdmin ? `<a href="/mi-clinica/panel?tab=doctores" class="${navItemCls('doctores')}"><span class="flex items-center gap-2.5"><span>🦷</span><span>Doctores / Sillones</span></span></a>` : ''}
 
