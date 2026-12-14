@@ -35,6 +35,8 @@ rutasClinicasErp.iniciarLimpiezaAutomaticaFotos();
 
 app.use('/', require('./rutas/clinicas_portal'));
 
+app.use('/', require('./rutas/clinicas_comercial'));
+
 // C. Torre de Control Admin
 app.use('/', require('./rutas/admin'));
 

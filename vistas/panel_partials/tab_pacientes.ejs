@@ -2,7 +2,7 @@
     <div>
         <span class="inline-block text-[10px] font-extrabold uppercase tracking-widest text-[#C5A059] bg-[#0B1120] px-3 py-1 rounded-full mb-2">Mini-CRM Clínico</span>
         <h1 class="text-2xl font-extrabold text-slate-900">Base de Pacientes e Historial IA (<%= pacientes.length %>)</h1>
-        <p class="text-xs text-slate-500 mt-0.5">Abre el expediente de cualquier paciente para evoluciones, odontograma, fotos y PDFs firmados.</p>
+        <p class="text-xs text-slate-500 mt-0.5">Abre el expediente de cualquier paciente para evoluciones, odontograma, fotos, cotizaciones y PDFs firmados.</p>
     </div>
     <div class="flex gap-2">
         <a href="/mi-clinica/finanzas" class="bg-[#C5A059] hover:bg-amber-500 text-[#0B1120] text-xs font-extrabold px-4 py-2.5 rounded-xl shadow-xs transition">💰 Finanzas & Portal</a>
@@ -84,6 +84,7 @@
                     <td class="px-4 py-3.5 text-right whitespace-nowrap">
                         <div class="flex justify-end gap-1.5">
                             <a href="/mi-clinica/paciente/<%= p._id %>/expediente" class="bg-[#0B1120] hover:bg-slate-800 text-[#C5A059] text-[11px] font-extrabold px-3 py-1.5 rounded-lg transition">📋 Expediente</a>
+                            <a href="/mi-clinica/paciente/<%= p._id %>/documentos" class="bg-amber-100 hover:bg-amber-200 text-amber-950 text-[11px] font-extrabold px-2.5 py-1.5 rounded-lg transition">📑 Cotizar</a>
                             <button type="button" onclick="verHistorialChat(<%= idx %>)" class="bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 text-[11px] font-bold px-3 py-1.5 rounded-lg transition">💬 Chat (<%= cantMsgs %>)</button>
                             <a href="<%= linkWa %>" target="_blank" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold px-3 py-1.5 rounded-lg transition">WhatsApp</a>
                         </div>
