@@ -310,6 +310,8 @@ router.get('/mi-clinica/panel', verificarSesionClinica, async (req, res) => {
             pctFotos,
             urlPublica: `${baseUrl}/c/${c.slug}`,
             urlLogin: `${baseUrl}/mi-clinica/login`,
+            webhookClinicasUrl: `${baseUrl}/webhook/clinicas`,
+            webhookVerifyToken: process.env.WEBHOOK_CLINICAS_VERIFY_TOKEN || process.env.VERIFY_TOKEN || 'foresta_clinicas_2026',
             waForesta: obtenerWhatsAppForestadent(),
             alertaFlash,
             okQuery: req.query.ok || '',
@@ -318,6 +320,12 @@ router.get('/mi-clinica/panel', verificarSesionClinica, async (req, res) => {
             pedidoEnviado,
             formatearFechaBonita,
             normalizarTelefonoEC
+        }, (errRender, html) => {
+            if (errRender) {
+                console.error('❌ Error renderizando clinica_panel.ejs:', errRender);
+                return res.status(500).send(`<pre style="padding:20px;font-family:monospace">Error EJS: ${errRender.message}</pre>`);
+            }
+            res.send(html);
         });
     } catch (error) {
         console.error('❌ Error en /mi-clinica/panel:', error);
@@ -619,7 +627,23 @@ router.post('/mi-clinica/guardar-config', verificarSesionClinica, soloAdminClini
         c.mensaje_bienvenida = (req.body.mensaje_bienvenida || '').trim();
         c.instrucciones_ia = (req.body.instrucciones_ia || '').trim();
 
-        let mensajeOk = '✅ Configuración guardada. Tu página web, logo y Asistente IA ya están actualizados.';
+        // Configuración opcional de WhatsApp Cloud API (si fue habilitado por Super Admin)
+        if (c.modulos_erp?.whatsapp_api || req.esModoSoporte) {
+            c.whatsapp_api_activo = req.body.whatsapp_api_activo === '1';
+            c.whatsapp_api_phone_id = String(req.body.whatsapp_api_phone_id || '').trim();
+            const nuevoToken = String(req.body.whatsapp_api_token || '').trim();
+            if (nuevoToken) c.whatsapp_api_token = nuevoToken;
+        }
+
+        // Clave Gemini propia opcional
+        if (req.body.limpiar_gemini_propia === '1') {
+            c.gemini_api_key_propia = '';
+        } else {
+            const nuevaGemini = String(req.body.gemini_api_key_propia || '').trim();
+            if (nuevaGemini) c.gemini_api_key_propia = nuevaGemini;
+        }
+
+        let mensajeOk = '✅ Configuración guardada. Tu página web, logo e integraciones ya están actualizados.';
 
         if (req.errorSubida) {
             await c.save();

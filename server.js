@@ -25,7 +25,7 @@ mongoose.connect(process.env.MONGO_URI)
 // A. Web Pública Forestadent
 app.use('/', require('./rutas/web'));
 
-// B. Ecosistema Multi-Tenant (Web /c/:slug + Panel + ERP + Finanzas & Portal Paciente)
+// B. Ecosistema Multi-Tenant Completo (Web + Panel + ERP + Finanzas/Portal + Comercial/Legal + Bodega + Webhook WA)
 app.use('/', require('./rutas/clinicas_publico'));
 app.use('/', require('./rutas/clinicas_panel'));
 
@@ -34,8 +34,9 @@ app.use('/', rutasClinicasErp);
 rutasClinicasErp.iniciarLimpiezaAutomaticaFotos();
 
 app.use('/', require('./rutas/clinicas_portal'));
-
 app.use('/', require('./rutas/clinicas_comercial'));
+app.use('/', require('./rutas/clinicas_bodega'));
+app.use('/', require('./rutas/webhook_clinicas'));
 
 // C. Torre de Control Admin
 app.use('/', require('./rutas/admin'));

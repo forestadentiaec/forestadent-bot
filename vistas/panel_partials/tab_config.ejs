@@ -1,6 +1,6 @@
 <div class="mb-6">
     <span class="inline-block text-[10px] font-extrabold uppercase tracking-widest text-[#C5A059] bg-[#0B1120] px-3 py-1 rounded-full mb-2">Identidad y Entrenamiento IA</span>
-    <h1 class="text-2xl font-extrabold text-slate-900">Personalizar mi Página Web, Logo e IA</h1>
+    <h1 class="text-2xl font-extrabold text-slate-900">Personalizar mi Página Web, Logo, IA y WhatsApp API</h1>
     <p class="text-xs text-slate-500 mt-0.5">Los cambios se reflejan al instante en tu página pública y en las respuestas del chatbot.</p>
 </div>
 
@@ -34,6 +34,57 @@
         <div class="md:col-span-2"><label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Servicios / Tratamientos (separados por coma)</label><textarea name="servicios" rows="2" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs"><%= c.servicios || '' %></textarea></div>
         <div class="md:col-span-2"><label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Mensaje de bienvenida del chat</label><textarea name="mensaje_bienvenida" rows="2" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs"><%= c.mensaje_bienvenida || '' %></textarea></div>
         <div class="md:col-span-2"><label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Instrucciones extra para tu IA</label><textarea name="instrucciones_ia" rows="3" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs"><%= c.instrucciones_ia || '' %></textarea></div>
-        <div class="md:col-span-2 text-right pt-2"><button type="submit" class="bg-[#0B1120] hover:bg-slate-800 text-[#C5A059] font-extrabold text-xs uppercase tracking-wider px-6 py-3 rounded-xl shadow transition">💾 Guardar Configuración</button></div>
+
+        <!-- Conexión Opcional de WhatsApp Cloud API + Gemini Propio -->
+        <div class="md:col-span-2 pt-3 border-t border-slate-200">
+            <details class="rounded-2xl border border-slate-200 bg-slate-50/80 overflow-hidden">
+                <summary class="px-4 py-3 cursor-pointer flex items-center justify-between text-xs font-extrabold text-slate-800">
+                    <span>🔌 Integración Avanzada (Opcional): WhatsApp Cloud API Propio y Clave Gemini</span>
+                    <span class="text-[10px] font-bold <%= c.modulos_erp?.whatsapp_api ? 'text-emerald-700' : 'text-slate-400' %>">
+                        <%= c.modulos_erp?.whatsapp_api ? (c.whatsapp_api_activo ? '🟢 Conectado' : 'Habilitado') : 'Solicitar a Forestadent' %> ▾
+                    </span>
+                </summary>
+                <div class="p-4 border-t border-slate-200 space-y-3 text-xs bg-white">
+                    <% if (!c.modulos_erp?.whatsapp_api && !esModoSoporte) { %>
+                        <p class="text-slate-600">¿Deseas que tu recepcionista virtual responda automáticamente dentro de tu propio número oficial de WhatsApp? Solicita a tu asesor de <strong>Forestadent Ecuador</strong> habilitar este módulo en tu cuenta (cada clínica usa su propia cuenta gratuita de Meta Developer).</p>
+                    <% } else { %>
+                        <div class="p-3 rounded-xl bg-sky-50 border border-sky-200 space-y-1">
+                            <p class="font-extrabold text-sky-950">Datos para pegar en Meta for Developers → WhatsApp → Configuración:</p>
+                            <p class="font-mono text-[11px] text-sky-900 break-all"><strong>Callback URL:</strong> <%= webhookClinicasUrl %></p>
+                            <p class="font-mono text-[11px] text-sky-900"><strong>Verify Token:</strong> <%= webhookVerifyToken %></p>
+                            <p class="text-[10px] text-sky-700">Saludos simples no descuentan créditos IA y los mensajes seguidos se agrupan automáticamente.</p>
+                        </div>
+                        <label class="inline-flex items-center gap-2 font-bold text-slate-800 cursor-pointer">
+                            <input type="checkbox" name="whatsapp_api_activo" value="1" <%= c.whatsapp_api_activo ? 'checked' : '' %> class="rounded">
+                            <span>Activar respuestas automáticas en mi WhatsApp Cloud API</span>
+                        </label>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Meta Phone Number ID</label>
+                                <input type="text" name="whatsapp_api_phone_id" value="<%= c.whatsapp_api_phone_id || '' %>" placeholder="Ej: 49281726354..." class="w-full border border-slate-300 rounded-xl p-2 font-mono">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Meta Permanent Access Token <%= c.whatsapp_api_token ? '(✅ Guardado)' : '' %></label>
+                                <input type="password" name="whatsapp_api_token" placeholder="<%= c.whatsapp_api_token ? 'Dejar vacío para conservar el token actual' : 'EAAG...' %>" class="w-full border border-slate-300 rounded-xl p-2 font-mono">
+                            </div>
+                        </div>
+                    <% } %>
+
+                    <div class="pt-2 border-t border-slate-100">
+                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Clave Google Gemini API Propia (Opcional — para clínicas con alto volumen ilimitado) <%= c.gemini_api_key_propia ? '✅ Activa' : '' %></label>
+                        <div class="flex flex-col sm:flex-row gap-2 sm:items-center">
+                            <input type="password" name="gemini_api_key_propia" placeholder="<%= c.gemini_api_key_propia ? 'Dejar vacío para conservar clave propia' : 'AIza... (opcional)' %>" class="flex-1 border border-slate-300 rounded-xl p-2 font-mono">
+                            <% if (c.gemini_api_key_propia) { %>
+                                <label class="inline-flex items-center gap-1.5 text-[11px] font-bold text-red-600 cursor-pointer"><input type="checkbox" name="limpiar_gemini_propia" value="1"><span>Volver a créditos Forestadent</span></label>
+                            <% } %>
+                        </div>
+                    </div>
+                </div>
+            </details>
+        </div>
+
+        <div class="md:col-span-2 text-right pt-2">
+            <button type="submit" class="bg-[#0B1120] hover:bg-slate-800 text-[#C5A059] font-extrabold text-xs uppercase tracking-wider px-6 py-3 rounded-xl shadow transition">💾 Guardar Configuración</button>
+        </div>
     </form>
 </div>
