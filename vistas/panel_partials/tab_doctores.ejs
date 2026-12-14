@@ -1,0 +1,76 @@
+<div class="mb-6">
+    <span class="inline-block text-[10px] font-extrabold uppercase tracking-widest text-[#C5A059] bg-[#0B1120] px-3 py-1 rounded-full mb-2">Equipo Clínico</span>
+    <h1 class="text-2xl font-extrabold text-slate-900">Doctores y Sillones de Atención (<%= doctores.length %>)</h1>
+    <p class="text-xs text-slate-500 mt-0.5">Cada especialista recibe su propio usuario, firma precargada y mini-panel para administrar su agenda y citas.</p>
+</div>
+
+<% if (credencialDoctor) { %>
+<div class="bg-emerald-50 border-2 border-emerald-400 rounded-2xl p-5 mb-6 shadow-sm">
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-3">
+        <h3 class="text-sm font-extrabold text-emerald-950">✅ Mini-Panel creado para <%= credencialDoctor.nombre %> (<%= credencialDoctor.sillon %>)</h3>
+        <div class="flex gap-2">
+            <% if (credencialDoctor.telefono) { %><a href="https://wa.me/<%= credencialDoctor.telefono %>?text=<%= encodeURIComponent(credencialDoctor.mensajeWa) %>" target="_blank" class="bg-emerald-600 text-white text-xs font-bold px-3.5 py-2 rounded-xl">📲 Enviar por WhatsApp</a><% } %>
+            <button type="button" onclick="navigator.clipboard.writeText(document.getElementById('credDocCopy').value).then(()=>alert('✅ Copiado'))" class="bg-[#0B1120] text-white text-xs font-bold px-3.5 py-2 rounded-xl">📋 Copiar</button>
+        </div>
+    </div>
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-white p-3.5 rounded-xl border border-emerald-200 text-xs">
+        <div><span class="text-[10px] font-bold text-slate-400 uppercase block">Enlace Login</span><span class="font-semibold text-sky-700 break-all"><%= urlLogin %></span></div>
+        <div><span class="text-[10px] font-bold text-slate-400 uppercase block">Usuario Doctor</span><span class="font-mono font-extrabold text-slate-900"><%= credencialDoctor.usuario %></span></div>
+        <div><span class="text-[10px] font-bold text-slate-400 uppercase block">Clave Temporal</span><span class="font-mono font-extrabold text-emerald-700"><%= credencialDoctor.passwordTemp %></span></div>
+    </div>
+    <textarea id="credDocCopy" class="hidden"><%= credencialDoctor.mensajeWa %></textarea>
+</div>
+<% } %>
+
+<div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 mb-6">
+    <h2 class="text-xs font-extrabold text-slate-800 uppercase tracking-wider mb-3.5">➕ Agregar Nuevo Doctor / Sillón</h2>
+    <form action="/mi-clinica/doctores/crear" method="POST" class="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <input type="text" name="nombre" required placeholder="Nombre del Doctor (Ej: Dr. Carlos Ruiz) *" class="border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs font-semibold">
+        <input type="text" name="especialidad" value="Ortodoncia" placeholder="Especialidad" class="border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs">
+        <input type="text" name="sillon" value="Sillón <%= doctores.length + 1 %>" placeholder="Nombre del sillón" class="border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs font-semibold">
+        <input type="text" name="telefono_whatsapp" placeholder="WhatsApp del doctor (opcional)" class="border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs">
+        <input type="text" name="usuario_acceso" placeholder="Usuario opcional (se genera automático)" class="border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs">
+        <button type="submit" class="bg-[#0B1120] hover:bg-slate-800 text-[#C5A059] font-extrabold text-xs uppercase rounded-xl px-4 py-2.5 transition">✨ Crear Doctor + Clave</button>
+    </form>
+</div>
+
+<div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+    <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+            <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-extrabold text-slate-400 uppercase">
+                    <th class="px-4 py-3">Doctor / Sillón</th>
+                    <th class="px-4 py-3">Usuario Mini-Panel</th>
+                    <th class="px-4 py-3">Jornada</th>
+                    <th class="px-4 py-3 text-center">Estado</th>
+                    <th class="px-4 py-3 text-right">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+            <% doctores.forEach(d => { %>
+                <tr class="border-b border-slate-100 hover:bg-slate-50">
+                    <td class="px-4 py-3.5">
+                        <div class="font-bold text-xs text-slate-900"><%= d.nombre %> <% if (d.es_principal) { %><span class="text-[10px] bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full ml-1">Principal</span><% } %></div>
+                        <div class="text-[11px] text-slate-500"><%= d.especialidad %> · <strong><%= d.sillon %></strong></div>
+                    </td>
+                    <td class="px-4 py-3.5 text-xs font-mono text-slate-700"><%= d.usuario_acceso %></td>
+                    <td class="px-4 py-3.5 text-xs text-slate-600"><%= d.hora_inicio %> – <%= d.hora_fin %> (<%= d.duracion_cita_min || 45 %> min)</td>
+                    <td class="px-4 py-3.5 text-center">
+                        <% if (d.activo) { %><span class="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold px-2.5 py-0.5 rounded-full">Activo</span>
+                        <% } else { %><span class="bg-red-50 text-red-700 border border-red-200 text-[10px] font-bold px-2.5 py-0.5 rounded-full">Pausado</span><% } %>
+                    </td>
+                    <td class="px-4 py-3.5 text-right whitespace-nowrap">
+                        <div class="flex justify-end gap-1.5">
+                            <a href="/mi-clinica/mi-firma?doc_id=<%= d._id %>" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-[11px] font-bold px-2.5 py-1.5 rounded-lg">✍️ Firma</a>
+                            <a href="/mi-clinica/panel?tab=horario&doc_horario=<%= d._id %>" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold px-2.5 py-1.5 rounded-lg">🕒 Horario</a>
+                            <form action="/mi-clinica/doctores/<%= d._id %>/reset-clave" method="POST" onsubmit="return confirm('¿Generar nueva clave temporal para <%= d.nombre %>?');"><button type="submit" class="bg-[#0B1120] text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg">🔑 Clave</button></form>
+                            <form action="/mi-clinica/doctores/<%= d._id %>/estado" method="POST"><button type="submit" class="bg-amber-100 text-amber-800 text-[11px] font-bold px-2.5 py-1.5 rounded-lg"><%= d.activo ? '⏸' : '▶' %></button></form>
+                            <% if (doctores.length > 1) { %><form action="/mi-clinica/doctores/<%= d._id %>/eliminar" method="POST" onsubmit="return confirm('¿Eliminar este sillón/doctor?');"><button type="submit" class="bg-red-50 text-red-700 border border-red-200 text-[11px] font-bold px-2.5 py-1.5 rounded-lg">🗑</button></form><% } %>
+                        </div>
+                    </td>
+                </tr>
+            <% }) %>
+            </tbody>
+        </table>
+    </div>
+</div>

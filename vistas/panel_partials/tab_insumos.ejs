@@ -1,0 +1,70 @@
+<div class="mb-6">
+    <span class="inline-block text-[10px] font-extrabold uppercase tracking-widest text-[#C5A059] bg-[#0B1120] px-3 py-1 rounded-full mb-2">Abastecimiento Directo B2B</span>
+    <h1 class="text-2xl font-extrabold text-slate-900">Pedir Insumos a Forestadent Ecuador</h1>
+    <p class="text-xs text-slate-500 mt-0.5">Solicita brackets, arcos, tubos o accesorios alemanes. Tu pedido entra directo a nuestra bandeja de despacho.</p>
+</div>
+
+<% if (!saldoIA.es_top) { %>
+<div class="bg-amber-50/90 border border-amber-200 rounded-2xl p-4 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div class="text-xs text-amber-950">
+        <p class="font-extrabold">👑 Duplica tus créditos IA gratis con tus compras</p>
+        <p class="mt-0.5 text-amber-900">Actualmente eres <strong>Aliado Regular (<%= saldoIA.limite %> créditos IA · <%= saldoIA.limite_fotos %> fotos/mes)</strong>. Manteniendo compras frecuentes en Forestadent Ecuador subes a <strong>Cliente Top (500 créditos IA · 150 fotos/mes)</strong> sin mensualidad.</p>
+    </div>
+    <span class="text-[11px] font-extrabold bg-[#0B1120] text-[#C5A059] px-3 py-1.5 rounded-xl whitespace-nowrap">250 → 500 créditos</span>
+</div>
+<% } else { %>
+<div class="bg-emerald-50/80 border border-emerald-200 rounded-2xl p-4 mb-6 text-xs text-emerald-950">
+    <p class="font-extrabold">👑 Beneficio Activo: Cliente Top Forestadent</p>
+    <p class="mt-0.5 text-emerald-800">Disfrutas del cupo máximo bonificado: <strong><%= saldoIA.limite %> créditos IA/mes</strong> y <strong><%= saldoIA.limite_fotos %> fotos clínicas activas</strong> incluidos por tu fidelidad.</p>
+</div>
+<% } %>
+
+<% if (pedidoEnviado) { %>
+<div class="bg-emerald-50 border-2 border-emerald-400 rounded-2xl p-5 mb-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div>
+        <h3 class="text-sm font-extrabold text-emerald-950">✅ Pedido registrado en Forestadent Ecuador</h3>
+        <p class="text-xs text-emerald-800 mt-0.5">Ya ingresó a nuestra Torre de Control B2B. Pulsa el botón verde para confirmarlo directo por WhatsApp.</p>
+    </div>
+    <a href="https://wa.me/<%= waForesta %>?text=<%= encodeURIComponent(pedidoEnviado.mensajeWa) %>" target="_blank" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold px-5 py-3 rounded-xl shadow transition whitespace-nowrap">📲 Confirmar por WhatsApp ahora</a>
+</div>
+<% } %>
+
+<div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-6">
+    <form action="/mi-clinica/pedir-insumos" method="POST" id="formPedidoForesta" class="space-y-4">
+        <datalist id="listaProductosForesta">
+            <% catalogoProductos.forEach(p => { %>
+                <option value="<%= p.codigo %> - <%= p.nombre %>"><%= p.codigo %> · <%= p.nombre %> (Stock: <%= p.stock_actual %>)</option>
+            <% }) %>
+        </datalist>
+        <div class="flex items-center justify-between">
+            <h2 class="text-sm font-extrabold text-slate-900">📦 Detalle de Productos Requeridos</h2>
+            <button type="button" onclick="agregarFilaInsumo()" class="bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold px-3.5 py-2 rounded-xl transition">➕ Agregar otra línea</button>
+        </div>
+        <div id="contenedorLineasInsumos" class="space-y-2.5">
+            <div class="grid grid-cols-12 gap-2 fila-insumo">
+                <input type="number" name="cantidades[]" min="1" value="1" required class="col-span-3 sm:col-span-2 border border-slate-300 rounded-xl px-3 py-2.5 text-xs font-extrabold text-center" placeholder="Cant.">
+                <input type="text" name="productos[]" list="listaProductosForesta" required class="col-span-9 sm:col-span-10 border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs" placeholder="Escribe SKU o producto (Ej: BioQuick FACE .022, Tubos FACE, Arcos iniciales...)">
+            </div>
+        </div>
+        <div>
+            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Notas de entrega / dirección / urgencia (Opcional)</label>
+            <textarea name="notas_pedido" rows="2" placeholder="Ej: Enviar a <%= c.direccion || c.ciudad || 'consultorio' %>..." class="w-full border border-slate-300 rounded-xl p-3 text-xs outline-none focus:border-[#C5A059]"></textarea>
+        </div>
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-100">
+            <p class="text-[11px] text-slate-500">Solicitante: <strong><%= nombreUsuarioActivo %></strong> · <%= c.nombre %> (<%= c.ciudad %>)</p>
+            <button type="submit" class="bg-[#0B1120] hover:bg-slate-800 text-[#C5A059] font-extrabold text-xs uppercase tracking-wider px-6 py-3 rounded-xl shadow transition">🚀 Enviar Pedido a Forestadent</button>
+        </div>
+    </form>
+</div>
+
+<script>
+    function agregarFilaInsumo() {
+        const cont = document.getElementById('contenedorLineasInsumos');
+        const row = document.createElement('div');
+        row.className = 'grid grid-cols-12 gap-2 fila-insumo';
+        row.innerHTML = '<input type="number" name="cantidades[]" min="1" value="1" required class="col-span-3 sm:col-span-2 border border-slate-300 rounded-xl px-3 py-2.5 text-xs font-extrabold text-center">' +
+            '<input type="text" name="productos[]" list="listaProductosForesta" required class="col-span-8 sm:col-span-9 border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs" placeholder="Otro SKU o producto...">' +
+            '<button type="button" onclick="this.parentElement.remove()" class="col-span-1 bg-red-50 text-red-600 rounded-xl font-bold text-xs">✕</button>';
+        cont.appendChild(row);
+    }
+</script>

@@ -1,0 +1,39 @@
+<div class="mb-6">
+    <span class="inline-block text-[10px] font-extrabold uppercase tracking-widest text-[#C5A059] bg-[#0B1120] px-3 py-1 rounded-full mb-2">Identidad y Entrenamiento IA</span>
+    <h1 class="text-2xl font-extrabold text-slate-900">Personalizar mi Página Web, Logo e IA</h1>
+    <p class="text-xs text-slate-500 mt-0.5">Los cambios se reflejan al instante en tu página pública y en las respuestas del chatbot.</p>
+</div>
+
+<div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-6">
+    <form action="/mi-clinica/guardar-config" method="POST" enctype="multipart/form-data" class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+        <div class="md:col-span-2 bg-slate-50 border border-slate-200 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center gap-4">
+            <div class="flex-shrink-0">
+                <% if (c.logo_url) { %>
+                    <img src="<%= c.logo_url %>" alt="Logo actual" class="h-16 w-16 rounded-xl object-contain bg-white border border-slate-200 p-1 shadow-xs">
+                <% } else { %>
+                    <div class="h-16 w-16 rounded-xl bg-[#0B1120] text-[#C5A059] font-extrabold flex items-center justify-center text-xl"><%= (c.nombre || 'C').charAt(0).toUpperCase() %></div>
+                <% } %>
+            </div>
+            <div class="flex-1 w-full space-y-2">
+                <label class="block text-[11px] font-extrabold text-slate-700 uppercase">Subir Logotipo (JPG, PNG o WEBP · Máx. 5 MB)</label>
+                <input type="file" name="logo_archivo" accept="image/*" class="w-full border border-slate-300 rounded-xl p-2 text-xs bg-white file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-[#0B1120] file:text-white">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
+                    <input type="url" name="logo_url" value="<%= c.logo_url || '' %>" placeholder="O pega una URL externa de imagen (opcional)" class="flex-1 border border-slate-300 rounded-xl px-3 py-1.5 text-xs bg-white">
+                    <% if (c.logo_url) { %><label class="inline-flex items-center gap-1.5 text-xs text-red-600 font-bold cursor-pointer"><input type="checkbox" name="eliminar_logo" value="1"><span>Quitar logo actual</span></label><% } %>
+                </div>
+            </div>
+        </div>
+        <div><label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Nombre comercial</label><input type="text" name="nombre" required value="<%= c.nombre %>" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs font-semibold"></div>
+        <div><label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Doctor / Responsable</label><input type="text" name="responsable" value="<%= c.responsable || '' %>" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs"></div>
+        <div><label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">WhatsApp de recepción</label><input type="text" name="telefono_whatsapp" required value="<%= c.telefono_whatsapp || '' %>" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs font-mono"></div>
+        <div><label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Ciudad</label><input type="text" name="ciudad" value="<%= c.ciudad || '' %>" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs"></div>
+        <div><label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Dirección del consultorio</label><input type="text" name="direccion" value="<%= c.direccion || '' %>" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs"></div>
+        <div><label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Texto visible de horarios</label><input type="text" name="horarios" value="<%= c.horarios || '' %>" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs"></div>
+        <div><label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Color Principal</label><input type="color" name="color_primario" value="<%= c.color_primario || '#0b1f38' %>" class="w-full h-10 rounded-xl border border-slate-300 cursor-pointer"></div>
+        <div><label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Color Acento</label><input type="color" name="color_acento" value="<%= c.color_acento || '#cda434' %>" class="w-full h-10 rounded-xl border border-slate-300 cursor-pointer"></div>
+        <div class="md:col-span-2"><label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Servicios / Tratamientos (separados por coma)</label><textarea name="servicios" rows="2" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs"><%= c.servicios || '' %></textarea></div>
+        <div class="md:col-span-2"><label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Mensaje de bienvenida del chat</label><textarea name="mensaje_bienvenida" rows="2" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs"><%= c.mensaje_bienvenida || '' %></textarea></div>
+        <div class="md:col-span-2"><label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Instrucciones extra para tu IA</label><textarea name="instrucciones_ia" rows="3" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs"><%= c.instrucciones_ia || '' %></textarea></div>
+        <div class="md:col-span-2 text-right pt-2"><button type="submit" class="bg-[#0B1120] hover:bg-slate-800 text-[#C5A059] font-extrabold text-xs uppercase tracking-wider px-6 py-3 rounded-xl shadow transition">💾 Guardar Configuración</button></div>
+    </form>
+</div>

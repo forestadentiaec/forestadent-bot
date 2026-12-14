@@ -1,0 +1,97 @@
+<div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+    <div>
+        <span class="inline-block text-[10px] font-extrabold uppercase tracking-widest text-[#C5A059] bg-[#0B1120] px-3 py-1 rounded-full mb-2">Agenda Inteligente (Hora Ecuador)</span>
+        <h1 class="text-2xl font-extrabold text-slate-900">Control de Citas <%= esAdmin ? 'Multi-Sillón' : '— ' + doctorActual.nombre %></h1>
+        <p class="text-xs text-slate-500 mt-0.5">Hoy: <strong><%= formatearFechaBonita(ahoraEC.fechaStr) %></strong> · Las citas agendadas por IA quedan bloqueadas como <em>Pendiente de confirmación</em>.</p>
+    </div>
+    <form method="GET" action="/mi-clinica/panel" class="flex flex-wrap gap-2">
+        <input type="hidden" name="tab" value="agenda">
+        <select name="rango" onchange="this.form.submit()" class="border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold bg-white">
+            <option value="proximos" <%= filtroRango === 'proximos' ? 'selected' : '' %>>📅 Próximas citas</option>
+            <option value="hoy" <%= filtroRango === 'hoy' ? 'selected' : '' %>>📌 Solo hoy</option>
+            <option value="pendientes" <%= filtroRango === 'pendientes' ? 'selected' : '' %>>⏳ Pendientes por confirmar (<%= totalPendientesConf %>)</option>
+            <option value="todos" <%= filtroRango === 'todos' ? 'selected' : '' %>>🗂️ Historial completo</option>
+        </select>
+        <% if (esAdmin) { %>
+            <select name="doc" onchange="this.form.submit()" class="border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold bg-white">
+                <option value="todos" <%= filtroDocAgenda === 'todos' ? 'selected' : '' %>>🦷 Todos los Sillones (<%= doctores.length %>)</option>
+                <% doctores.forEach(d => { %>
+                    <option value="<%= d._id %>" <%= String(d._id) === filtroDocAgenda ? 'selected' : '' %>><%= d.nombre %> (<%= d.sillon %>)</option>
+                <% }) %>
+            </select>
+        <% } %>
+    </form>
+</div>
+
+<div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 mb-6">
+    <h2 class="text-xs font-extrabold text-slate-800 uppercase tracking-wider mb-3">➕ Agendar Cita Manual (Bloquea automáticamente en la IA)</h2>
+    <form action="/mi-clinica/cita/crear" method="POST" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+        <select name="doctor_id" required class="border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold bg-white">
+            <% (esAdmin ? doctores.filter(d => d.activo) : [doctorActual]).forEach(d => { %>
+                <option value="<%= d._id %>"><%= d.nombre %> — <%= d.sillon %></option>
+            <% }) %>
+        </select>
+        <input type="text" name="paciente_nombre" required placeholder="Nombre del paciente *" class="border border-slate-300 rounded-xl px-3 py-2 text-xs">
+        <input type="text" name="paciente_telefono" required placeholder="WhatsApp (099...) *" class="border border-slate-300 rounded-xl px-3 py-2 text-xs">
+        <input type="date" name="fecha" required value="<%= ahoraEC.fechaStr %>" min="<%= ahoraEC.fechaStr %>" class="border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold">
+        <input type="time" name="hora_inicio" required value="09:00" class="border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold">
+        <button type="submit" class="bg-[#0B1120] hover:bg-slate-800 text-[#C5A059] font-extrabold text-xs uppercase rounded-xl px-4 py-2 transition">Agendar</button>
+        <input type="text" name="motivo" placeholder="Motivo / tratamiento (Ej: Control brackets, valoración inicial...)" class="sm:col-span-2 lg:col-span-6 border border-slate-200 bg-slate-50 rounded-xl px-3 py-2 text-xs">
+    </form>
+</div>
+
+<div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+    <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+            <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">
+                    <th class="px-4 py-3">Fecha y Hora</th>
+                    <th class="px-4 py-3">Paciente y Motivo</th>
+                    <th class="px-4 py-3">Doctor / Sillón</th>
+                    <th class="px-4 py-3 text-center">Estado</th>
+                    <th class="px-4 py-3 text-right">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+            <% if (!citas.length) { %>
+                <tr><td colspan="5" class="p-10 text-center text-xs text-slate-400">No hay citas en este filtro. Las citas agendadas por la IA aparecerán aquí bloqueando el cupo automáticamente.</td></tr>
+            <% } else { %>
+                <% citas.forEach(ci => {
+                    const doc = mapaDoctores[String(ci.doctor_id)];
+                    const nombreDoc = doc ? `${doc.nombre} (${doc.sillon})` : 'Especialista';
+                    const fechaBonita = formatearFechaBonita(ci.fecha);
+                    const telLimpio = normalizarTelefonoEC(ci.paciente_telefono);
+                    const msgWaConf = `Hola ${ci.paciente_nombre}, te confirmamos tu cita en *${c.nombre}* con *${doc ? doc.nombre : c.nombre}* el día *${fechaBonita}* a las *${ci.hora_inicio}*${c.direccion ? ` (${c.direccion})` : ''}. ¡Te esperamos!`;
+                %>
+                <tr class="border-b border-slate-100 hover:bg-slate-50/80 transition">
+                    <td class="px-4 py-3.5 whitespace-nowrap">
+                        <div class="font-extrabold text-xs text-slate-900"><%= fechaBonita %></div>
+                        <div class="text-xs font-mono font-bold text-sky-700"><%= ci.hora_inicio %> – <%= ci.hora_fin %></div>
+                    </td>
+                    <td class="px-4 py-3.5">
+                        <div class="font-bold text-xs text-slate-900"><%= ci.paciente_nombre %></div>
+                        <div class="text-[11px] font-mono text-slate-500"><%= ci.paciente_telefono %></div>
+                        <div class="text-[11px] text-slate-500 mt-0.5 truncate max-w-xs"><%= ci.motivo %></div>
+                    </td>
+                    <td class="px-4 py-3.5 text-xs font-semibold text-slate-700 whitespace-nowrap"><%= nombreDoc %></td>
+                    <td class="px-4 py-3.5 text-center whitespace-nowrap">
+                        <% if (ci.estado === 'confirmada') { %><span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 uppercase">✅ Confirmada</span>
+                        <% } else if (ci.estado === 'atendida') { %><span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200 uppercase">🏁 Atendida</span>
+                        <% } else if (ci.estado === 'cancelada') { %><span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200 uppercase line-through">Cancelada</span>
+                        <% } else { %><span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200 uppercase">⏳ Pendiente Conf.</span><% } %>
+                    </td>
+                    <td class="px-4 py-3.5">
+                        <div class="flex flex-wrap gap-1.5 justify-end">
+                            <% if (ci.estado === 'pendiente_confirmacion') { %><form action="/mi-clinica/cita/<%= ci._id %>/estado" method="POST"><input type="hidden" name="estado" value="confirmada"><button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg">✅ Confirmar</button></form><% } %>
+                            <% if (ci.estado === 'confirmada') { %><form action="/mi-clinica/cita/<%= ci._id %>/estado" method="POST"><input type="hidden" name="estado" value="atendida"><button type="submit" class="bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg">🏁 Atendida</button></form><% } %>
+                            <% if (ci.estado !== 'cancelada' && ci.estado !== 'atendida') { %><form action="/mi-clinica/cita/<%= ci._id %>/estado" method="POST" onsubmit="return confirm('¿Cancelar esta cita y liberar el horario?');"><input type="hidden" name="estado" value="cancelada"><button type="submit" class="bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-[11px] font-bold px-2.5 py-1.5 rounded-lg">✕ Liberar</button></form><% } %>
+                            <% if (telLimpio) { %><a href="https://wa.me/<%= telLimpio %>?text=<%= encodeURIComponent(msgWaConf) %>" target="_blank" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-bold px-2.5 py-1.5 rounded-lg">📲 WA</a><% } %>
+                        </div>
+                    </td>
+                </tr>
+                <% }) %>
+            <% } %>
+            </tbody>
+        </table>
+    </div>
+</div>

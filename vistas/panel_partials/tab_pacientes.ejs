@@ -1,0 +1,142 @@
+<div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+    <div>
+        <span class="inline-block text-[10px] font-extrabold uppercase tracking-widest text-[#C5A059] bg-[#0B1120] px-3 py-1 rounded-full mb-2">Mini-CRM Clínico</span>
+        <h1 class="text-2xl font-extrabold text-slate-900">Base de Pacientes e Historial IA (<%= pacientes.length %>)</h1>
+        <p class="text-xs text-slate-500 mt-0.5">Abre el expediente de cualquier paciente para evoluciones, odontograma, fotos y PDFs firmados.</p>
+    </div>
+    <div class="flex gap-2">
+        <a href="/mi-clinica/finanzas" class="bg-[#C5A059] hover:bg-amber-500 text-[#0B1120] text-xs font-extrabold px-4 py-2.5 rounded-xl shadow-xs transition">💰 Finanzas & Portal</a>
+        <a href="/mi-clinica/pacientes/exportar-csv" class="bg-[#0B1120] hover:bg-slate-800 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xs transition">⬇️ Exportar (.CSV)</a>
+    </div>
+</div>
+
+<div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 mb-6">
+    <h2 class="text-xs font-extrabold text-slate-800 uppercase tracking-wider mb-3">➕ Registrar Paciente Manualmente</h2>
+    <form action="/mi-clinica/paciente/crear" method="POST" class="grid grid-cols-1 md:grid-cols-5 gap-3">
+        <input type="text" name="nombre" required placeholder="Nombre completo *" class="border border-slate-300 rounded-xl px-3 py-2 text-xs">
+        <input type="text" name="telefono" required placeholder="WhatsApp (099...) *" class="border border-slate-300 rounded-xl px-3 py-2 text-xs">
+        <input type="text" name="cedula" placeholder="Cédula / Pasaporte (opc.)" class="border border-slate-300 rounded-xl px-3 py-2 text-xs">
+        <input type="text" name="motivo" placeholder="Tratamiento / interés" class="border border-slate-300 rounded-xl px-3 py-2 text-xs">
+        <button type="submit" class="bg-[#0B1120] hover:bg-slate-800 text-[#C5A059] font-extrabold text-xs uppercase rounded-xl px-4 py-2 transition">Guardar Paciente</button>
+    </form>
+</div>
+
+<div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+    <div class="p-4 border-b border-slate-100 bg-slate-50/70">
+        <input type="text" id="buscarPac" onkeyup="filtrarPacientes()" placeholder="🔍 Buscar por N° ficha, nombre, cédula o teléfono..." class="w-full md:w-96 border border-slate-300 bg-white rounded-xl px-3.5 py-2 text-xs outline-none focus:border-[#C5A059]">
+    </div>
+    <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+            <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-extrabold text-slate-400 uppercase">
+                    <th class="px-4 py-3">Paciente / N° Ficha</th>
+                    <th class="px-4 py-3">Consulta / Notas</th>
+                    <th class="px-4 py-3">Seguimiento</th>
+                    <th class="px-4 py-3 text-right">Expediente y Chat</th>
+                </tr>
+            </thead>
+            <tbody>
+            <% if (!pacientes.length) { %>
+                <tr><td colspan="4" class="p-10 text-center text-xs text-slate-400">Aún no hay pacientes registrados. Comparte tu enlace público o QR para captar leads 24/7.</td></tr>
+            <% } else { %>
+                <% pacientes.forEach((p, idx) => {
+                    const fechaTxt = (p.ultima_interaccion || p.fecha)
+                        ? new Date(p.ultima_interaccion || p.fecha).toLocaleDateString('es-EC', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+                        : '';
+                    const telLimpio = normalizarTelefonoEC(p.telefono);
+                    const linkWa = `https://wa.me/${telLimpio}?text=${encodeURIComponent(`Hola ${p.nombre}, te escribimos desde ${c.nombre} en seguimiento a tu consulta.`)}`;
+                    const cantMsgs = Array.isArray(p.mensajes) ? p.mensajes.length : 0;
+                    const qBusq = `${p.numero_paciente || ''} ${p.nombre || ''} ${p.cedula || ''} ${p.telefono || ''} ${p.motivo || ''}`.toLowerCase();
+                %>
+                <tr class="border-b border-slate-100 hover:bg-slate-50/80 transition fila-pac" data-q="<%= qBusq %>">
+                    <td class="px-4 py-3.5">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <% if (p.numero_paciente) { %><span class="text-[10px] font-mono font-extrabold bg-[#0B1120] text-[#C5A059] px-1.5 py-0.5 rounded">#<%= p.numero_paciente %></span><% } %>
+                            <span class="font-bold text-xs text-slate-900"><%= p.nombre %></span>
+                        </div>
+                        <div class="text-[11px] font-mono text-slate-500 mt-0.5"><%= p.telefono %><%= p.cedula ? ' · CI: ' + p.cedula : '' %> · <%= fechaTxt %></div>
+                        <div class="mt-1">
+                            <% if (p.canal === 'whatsapp_api') { %><span class="text-[10px] font-bold bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-md">WhatsApp API</span>
+                            <% } else if (p.canal === 'manual') { %><span class="text-[10px] font-bold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md">Manual</span>
+                            <% } else { %><span class="text-[10px] font-bold bg-sky-50 text-sky-700 px-2 py-0.5 rounded-md">Web IA</span><% } %>
+                        </div>
+                    </td>
+                    <td class="px-4 py-3.5 text-xs text-slate-700 max-w-xs">
+                        <p class="font-medium line-clamp-2"><%= p.motivo || 'Consulta general' %></p>
+                        <% if (p.notas) { %><p class="text-[11px] text-amber-800 bg-amber-50 px-2 py-0.5 rounded mt-1 inline-block">📝 <%= p.notas %></p><% } %>
+                    </td>
+                    <td class="px-4 py-3.5">
+                        <form action="/mi-clinica/paciente/<%= p._id %>/actualizar" method="POST" class="flex flex-col gap-1.5 min-w-[165px]">
+                            <select name="estado" onchange="this.form.submit()" class="text-xs font-bold border border-slate-300 rounded-lg px-2 py-1.5 bg-white">
+                                <option value="nuevo" <%= p.estado === 'nuevo' ? 'selected' : '' %>>🟡 Nuevo</option>
+                                <option value="contactado" <%= p.estado === 'contactado' ? 'selected' : '' %>>🔵 Contactado</option>
+                                <option value="agendado" <%= p.estado === 'agendado' ? 'selected' : '' %>>🟢 Agendado</option>
+                                <option value="en_tratamiento" <%= p.estado === 'en_tratamiento' ? 'selected' : '' %>>🦷 En Tratamiento</option>
+                                <option value="finalizado" <%= p.estado === 'finalizado' ? 'selected' : '' %>>🏁 Finalizado</option>
+                                <option value="descartado" <%= p.estado === 'descartado' ? 'selected' : '' %>>⚪ Cerrado</option>
+                            </select>
+                            <div class="flex gap-1">
+                                <input type="text" name="notas" value="<%= p.notas || '' %>" placeholder="Agregar nota..." class="flex-1 text-[11px] border border-slate-200 rounded-lg px-2 py-1">
+                                <button type="submit" class="bg-slate-800 text-white text-[10px] font-bold px-2 rounded-lg">💾</button>
+                            </div>
+                        </form>
+                    </td>
+                    <td class="px-4 py-3.5 text-right whitespace-nowrap">
+                        <div class="flex justify-end gap-1.5">
+                            <a href="/mi-clinica/paciente/<%= p._id %>/expediente" class="bg-[#0B1120] hover:bg-slate-800 text-[#C5A059] text-[11px] font-extrabold px-3 py-1.5 rounded-lg transition">📋 Expediente</a>
+                            <button type="button" onclick="verHistorialChat(<%= idx %>)" class="bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 text-[11px] font-bold px-3 py-1.5 rounded-lg transition">💬 Chat (<%= cantMsgs %>)</button>
+                            <a href="<%= linkWa %>" target="_blank" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold px-3 py-1.5 rounded-lg transition">WhatsApp</a>
+                        </div>
+                    </td>
+                </tr>
+                <% }) %>
+            <% } %>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div id="modalChatPac" class="fixed inset-0 bg-slate-950/60 z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-xl overflow-hidden border border-slate-200">
+        <div class="bg-[#0B1120] text-white px-5 py-4 flex justify-between items-center border-b-4 border-[#C5A059]">
+            <div>
+                <h3 id="chatPacTitulo" class="text-sm font-extrabold">Historial de Conversación</h3>
+                <p id="chatPacSub" class="text-[11px] text-slate-300 font-mono"></p>
+            </div>
+            <button type="button" onclick="document.getElementById('modalChatPac').classList.add('hidden')" class="text-slate-400 hover:text-white text-2xl leading-none">&times;</button>
+        </div>
+        <div id="chatPacCuerpo" class="p-5 max-h-[65vh] overflow-y-auto bg-slate-50 space-y-3 text-xs"></div>
+    </div>
+</div>
+
+<script>
+    const CHATS_PAC = <%- chatsDataJson %>;
+    function filtrarPacientes() {
+        const q = (document.getElementById('buscarPac').value || '').toLowerCase();
+        document.querySelectorAll('.fila-pac').forEach(tr => {
+            tr.style.display = !q || (tr.dataset.q || '').includes(q) ? '' : 'none';
+        });
+    }
+    function verHistorialChat(idx) {
+        const p = CHATS_PAC[idx];
+        if (!p) return;
+        document.getElementById('chatPacTitulo').textContent = '💬 Chat con ' + p.nombre;
+        document.getElementById('chatPacSub').textContent = p.telefono;
+        const cuerpo = document.getElementById('chatPacCuerpo');
+        if (p.mensajes && p.mensajes.length > 0) {
+            cuerpo.innerHTML = p.mensajes.map(m => {
+                const esUsr = m.rol === 'usuario';
+                const div = document.createElement('div');
+                div.textContent = m.texto;
+                const txtSeguro = div.innerHTML.replace(/\n/g, '<br>');
+                return '<div class="flex ' + (esUsr ? 'justify-end' : 'justify-start') + '">' +
+                    '<div class="max-w-[85%] px-3.5 py-2.5 rounded-2xl shadow-xs ' + (esUsr ? 'bg-[#0B1120] text-white' : 'bg-white border border-slate-200 text-slate-800') + '">' +
+                    '<p class="text-[10px] font-bold opacity-70 mb-0.5">' + (esUsr ? 'Paciente' : 'Asistente IA') + '</p>' +
+                    '<p>' + txtSeguro + '</p></div></div>';
+            }).join('');
+        } else {
+            cuerpo.innerHTML = '<div class="text-center text-slate-500 py-8">' + (p.resumen ? '<p class="font-bold mb-1">Resumen guardado:</p><p>' + p.resumen + '</p>' : 'Este paciente aún no registra mensajes en el historial.') + '</div>';
+        }
+        document.getElementById('modalChatPac').classList.remove('hidden');
+    }
+</script>

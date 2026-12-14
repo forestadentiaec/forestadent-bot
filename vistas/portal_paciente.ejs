@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Portal del Paciente | <%= clinica.nombre %></title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>body { font-family: 'Inter', sans-serif; }</style>
+</head>
+<body class="bg-slate-100 min-h-screen text-slate-900">
+
+<%
+const colorPrimario = /^#[0-9a-f]{6}$/i.test(clinica.color_primario || '') ? clinica.color_primario : '#0B1120';
+const colorAcento = /^#[0-9a-f]{6}$/i.test(clinica.color_acento || '') ? clinica.color_acento : '#C5A059';
+%>
+
+<% if (!autorizado) { %>
+<!-- PANTALLA DE VERIFICACIÓN CON DOBLE LLAVE -->
+<div class="min-h-screen flex items-center justify-center p-4" style="background: linear-gradient(135deg, <%= colorPrimario %> 0%, #0f172a 100%);">
+    <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden">
+        <div class="px-6 pt-7 pb-6 text-center text-white" style="background:<%= colorPrimario %>; border-bottom: 4px solid <%= colorAcento %>;">
+            <% if (clinica.logo_url) { %>
+                <img src="<%= clinica.logo_url %>" alt="<%= clinica.nombre %>" class="h-14 mx-auto object-contain bg-white rounded-xl p-1.5 mb-3 shadow">
+            <% } %>
+            <h1 class="text-lg font-extrabold"><%= clinica.nombre %></h1>
+            <p class="text-[11px] font-bold uppercase tracking-widest mt-1" style="color:<%= colorAcento %>;">Portal Privado del Paciente</p>
+        </div>
+
+        <div class="p-6 space-y-4">
+            <div class="text-center">
+                <p class="text-xs text-slate-500">Hola <strong class="text-slate-800"><%= paciente.nombre %></strong>, verifica tu identidad para ver tu evolución, fotos y estado de cuenta.</p>
+            </div>
+
+            <% if (errorPortal) { %>
+                <div class="bg-red-50 border border-red-200 text-red-700 text-xs font-bold p-3.5 rounded-xl">⚠️ <%= errorPortal %></div>
+            <% } %>
+
+            <form action="/portal/<%= token %>/verificar" method="POST" class="space-y-4">
+                <div>
+                    <label class="block text-[11px] font-extrabold text-slate-600 uppercase mb-1">N.º de Paciente en la Clínica *</label>
+                    <input type="number" name="numero_paciente" required inputmode="numeric" placeholder="Ej: 101" class="w-full border border-slate-300 rounded-xl px-4 py-3 text-sm font-mono font-bold outline-none focus:border-slate-900">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-extrabold text-slate-600 uppercase mb-1">Últimos 4 dígitos de tu Cédula / Pasaporte *</label>
+                    <input type="text" name="ultimos4_cedula" required maxlength="4" minlength="4" autocomplete="off" placeholder="Ej: 4821" class="w-full border border-slate-300 rounded-xl px-4 py-3 text-sm font-mono font-bold tracking-widest uppercase outline-none focus:border-slate-900">
+                </div>
+                <button type="submit" class="w-full text-white font-extrabold text-xs uppercase tracking-wider py-3.5 rounded-xl shadow-md transition" style="background:<%= colorPrimario %>;">
+                    🔓 Ver mi Historial Clínico
+                </button>
+            </form>
+
+            <% if (clinica.telefono_whatsapp) { %>
+            <p class="text-[11px] text-center text-slate-400 pt-2">
+                ¿No recuerdas tu número de ficha? <a href="https://wa.me/<%= clinica.telefono_whatsapp %>" target="_blank" class="text-emerald-700 font-bold underline">Escríbenos por WhatsApp</a>
+            </p>
+            <% } %>
+        </div>
+    </div>
+</div>
+
+<% } else { %>
+<!-- PORTAL AUTENTICADO DEL PACIENTE -->
+<%
+const fotosVisibles = (historia.fotos || []).filter(f => f.visible_paciente !== false);
+const fotoIni = fotosVisibles.find(f => f.tipo === 'inicio');
+const fotoFin = fotosVisibles.find(f => f.tipo === 'final');
+const diasBorrado = historia.fecha_borrado_fotos_programado
+    ? Math.max(0, Math.ceil((new Date(historia.fecha_borrado_fotos_programado).getTime() - Date.now()) / (1000 * 60 * 60 * 24)))
+    : null;
+%>
+<header class="text-white shadow-md" style="background:<%= colorPrimario %>; border-bottom: 4px solid <%= colorAcento %>;">
+    <div class="max-w-4xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+            <% if (clinica.logo_url) { %>
+                <img src="<%= clinica.logo_url %>" alt="<%= clinica.nombre %>" class="h-11 w-11 rounded-xl object-contain bg-white p-1">
+            <% } %>
+            <div>
+                <h1 class="text-sm sm:text-base font-extrabold"><%= clinica.nombre %></h1>
+                <p class="text-[11px] opacity-85">Paciente: <strong><%= paciente.nombre %></strong> · Ficha #<%= paciente.numero_paciente %></p>
+            </div>
+        </div>
+        <div class="flex items-center gap-2">
+            <a href="/portal/<%= token %>/pdf" class="text-xs font-extrabold px-4 py-2 rounded-xl shadow" style="background:<%= colorAcento %>; color:#0B1120;">⬇️ Descargar PDF</a>
+            <a href="/portal/<%= token %>/salir" class="bg-white/10 hover:bg-white/20 text-white text-xs font-bold px-3 py-2 rounded-xl">Salir</a>
+        </div>
+    </div>
+</header>
+
+<main class="max-w-4xl mx-auto px-4 py-6 space-y-5">
+
+    <!-- Resumen Rápido -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+            <p class="text-[10px] font-bold text-slate-400 uppercase">Tu Tratamiento</p>
+            <p class="text-sm font-extrabold text-slate-900 mt-1"><%= historia.sistema_brackets || 'Ortodoncia' %></p>
+            <p class="text-[11px] text-slate-500 uppercase font-semibold mt-0.5">Estado: <%= historia.estado_tratamiento || 'activo' %></p>
+        </div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+            <p class="text-[10px] font-bold text-slate-400 uppercase">Próxima Cita</p>
+            <% if (proximaCita) { %>
+                <p class="text-sm font-extrabold text-emerald-700 mt-1"><%= proximaCita.fecha %></p>
+                <p class="text-xs font-mono font-bold text-slate-600"><%= proximaCita.hora_inicio %> hs</p>
+            <% } else { %>
+                <p class="text-xs text-slate-500 mt-1">Sin cita agendada</p>
+                <a href="/c/<%= clinica.slug %>" class="inline-block mt-1 text-[11px] font-bold text-sky-700 underline">Agendar cita ↗</a>
+            <% } %>
+        </div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+            <p class="text-[10px] font-bold text-slate-400 uppercase">Saldo Pendiente</p>
+            <% if (resumenFinanciero) { %>
+                <p class="text-lg font-extrabold <%= resumenFinanciero.saldoPendiente > 0 ? 'text-amber-700' : 'text-emerald-700' %> mt-1">$<%= resumenFinanciero.saldoPendiente.toFixed(2) %></p>
+                <p class="text-[11px] text-slate-500">Pagado: <%= resumenFinanciero.pctPagado %>%</p>
+            <% } else { %>
+                <p class="text-xs text-slate-400 mt-1">Consulta en recepción</p>
+            <% } %>
+        </div>
+    </div>
+
+    <% if (diasBorrado !== null && (fotoIni || fotoFin)) { %>
+    <div class="bg-amber-50 border-2 border-amber-400 rounded-2xl p-4 text-xs text-amber-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <p class="font-bold">🎉 ¡Felicidades por finalizar tu tratamiento! Descarga tu PDF con tu comparativa Antes y Después: tus fotos estarán disponibles durante los próximos <strong><%= diasBorrado %> día(s)</strong>.</p>
+        <a href="/portal/<%= token %>/pdf" class="bg-[#0B1120] text-[#C5A059] font-extrabold px-4 py-2 rounded-xl whitespace-nowrap text-center">⬇️ Guardar PDF ahora</a>
+    </div>
+    <% } %>
+
+    <!-- Fotos Antes y Después -->
+    <% if (fotoIni || fotoFin) { %>
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5">
+        <h2 class="text-sm font-extrabold text-slate-900 mb-3">📸 Mi Progreso (Antes y Después)</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <% if (fotoIni) { %>
+            <div class="border border-slate-200 rounded-xl p-3 bg-slate-50">
+                <p class="text-[11px] font-extrabold uppercase text-slate-600 mb-2">1. Llegada</p>
+                <a href="<%= fotoIni.url %>" target="_blank"><img src="<%= fotoIni.url %>" alt="Llegada" class="w-full h-52 object-cover rounded-lg"></a>
+            </div>
+            <% } %>
+            <% if (fotoFin) { %>
+            <div class="border border-slate-200 rounded-xl p-3 bg-slate-50">
+                <p class="text-[11px] font-extrabold uppercase text-slate-600 mb-2">2. Final</p>
+                <a href="<%= fotoFin.url %>" target="_blank"><img src="<%= fotoFin.url %>" alt="Final" class="w-full h-52 object-cover rounded-lg"></a>
+            </div>
+            <% } %>
+        </div>
+    </section>
+    <% } %>
+
+    <!-- Estado de Cuenta -->
+    <% if (plan && resumenFinanciero) { %>
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-3">
+        <div class="flex flex-wrap justify-between items-center gap-2">
+            <h2 class="text-sm font-extrabold text-slate-900">💳 Estado de Cuenta — <%= plan.concepto %></h2>
+            <span class="text-xs font-extrabold text-emerald-700">Abonado: $<%= resumenFinanciero.totalAbonado.toFixed(2) %> / $<%= Number(plan.valor_total).toFixed(2) %></span>
+        </div>
+        <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+            <div class="bg-emerald-500 h-full" style="width:<%= resumenFinanciero.pctPagado %>%"></div>
+        </div>
+        <p class="text-xs text-slate-500">Cuota mensual acordada: <strong>$<%= Number(plan.valor_cuota_mensual || 0).toFixed(2) %></strong> (día <%= plan.dia_pago_mensual || 5 %> de cada mes).</p>
+
+        <% if (plan.abonos && plan.abonos.length > 0) { %>
+        <div class="pt-2 border-t border-slate-100 space-y-1.5 text-xs">
+            <% plan.abonos.slice().reverse().forEach(ab => { %>
+            <div class="flex justify-between items-center py-1.5 border-b border-slate-50">
+                <span class="text-slate-600"><%= new Date(ab.fecha).toLocaleDateString('es-EC') %> · <%= ab.metodo %><%= ab.referencia ? ' (' + ab.referencia + ')' : '' %></span>
+                <span class="font-extrabold text-emerald-700">+$<%= Number(ab.monto).toFixed(2) %></span>
+            </div>
+            <% }) %>
+        </div>
+        <% } %>
+    </section>
+    <% } %>
+
+    <!-- Evoluciones e Indicaciones -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-3">
+        <h2 class="text-sm font-extrabold text-slate-900">📋 Mis Controles e Indicaciones</h2>
+        <% if (!historia.evoluciones || historia.evoluciones.length === 0) { %>
+            <p class="text-xs text-slate-400">Tu doctor aún no ha publicado controles en tu historial.</p>
+        <% } else { %>
+            <% historia.evoluciones.forEach(ev => { %>
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+                <div class="flex justify-between text-[11px] font-bold text-slate-600">
+                    <span><%= new Date(ev.fecha).toLocaleDateString('es-EC', { day:'2-digit', month:'short', year:'numeric' }) %></span>
+                    <span><%= ev.doctor_nombre || clinica.nombre %></span>
+                </div>
+                <p class="text-slate-800"><%= ev.procedimiento %></p>
+                <% if (ev.indicaciones_paciente) { %>
+                    <p class="text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-1.5 rounded-lg font-medium">💡 <%= ev.indicaciones_paciente %></p>
+                <% } %>
+            </div>
+            <% }) %>
+        <% } %>
+    </section>
+</main>
+<% } %>
+</body>
+</html>
