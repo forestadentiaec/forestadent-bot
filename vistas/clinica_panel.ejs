@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel ERP & IA | <%= c.nombre %></title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background: #F1F5F9; }
+        @media (min-width: 1024px) { body { padding-left: 17.5rem; padding-right: 1.75rem; padding-top: 1.75rem; padding-bottom: 2.5rem; } }
+        @media (max-width: 1023px) { body { padding-top: 4.75rem; padding-left: 1rem; padding-right: 1rem; padding-bottom: 2rem; } }
+    </style>
+</head>
+<body class="min-h-screen text-slate-900">
+<%
+const navCls = (k) => tabActual === k
+    ? 'flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-[#C5A059] text-[#0B1120] font-extrabold shadow-md transition'
+    : 'flex items-center justify-between px-3.5 py-2.5 rounded-xl text-slate-300 hover:bg-white/10 hover:text-white font-semibold transition';
+const colorBarraIA = saldoIA.porcentaje >= 90 ? 'bg-red-500' : saldoIA.porcentaje >= 75 ? 'bg-amber-400' : 'bg-emerald-400';
+%>
+    <header class="lg:hidden fixed top-0 left-0 right-0 bg-[#0B1120] text-white px-4 py-3 flex items-center justify-between border-b-2 border-[#C5A059] z-40 shadow-lg">
+        <div class="truncate">
+            <p class="text-xs font-extrabold truncate"><%= c.nombre %></p>
+            <p class="text-[10px] text-[#C5A059] font-bold uppercase"><%= etiquetaRol %></p>
+        </div>
+        <div class="flex items-center gap-2">
+            <a href="/mi-clinica/logout" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-red-600 text-white">Salir</a>
+            <button type="button" onclick="toggleSbClinica()" class="p-2 rounded-lg bg-white/10 text-white">☰</button>
+        </div>
+    </header>
+
+    <div id="bdClinica" onclick="toggleSbClinica()" class="fixed inset-0 bg-slate-950/60 z-40 hidden lg:hidden"></div>
+
+    <aside id="sbClinica" class="fixed top-0 left-0 h-screen w-64 bg-[#0B1120] text-white border-r border-white/10 z-50 flex flex-col justify-between transform -translate-x-full lg:translate-x-0 transition-transform duration-200 shadow-2xl">
+        <div class="p-4 border-b border-white/10">
+            <div class="flex items-center gap-3">
+                <% if (c.logo_url) { %>
+                    <img src="<%= c.logo_url %>" alt="<%= c.nombre %>" class="h-12 w-12 rounded-xl object-contain bg-white p-1 flex-shrink-0">
+                <% } else { %>
+                    <div class="h-12 w-12 rounded-xl bg-[#C5A059] text-[#0B1120] font-extrabold text-lg flex items-center justify-center flex-shrink-0"><%= (c.nombre || 'C').charAt(0).toUpperCase() %></div>
+                <% } %>
+                <div class="min-w-0">
+                    <p class="text-xs font-extrabold text-white truncate"><%= c.nombre %></p>
+                    <p class="text-[10px] text-[#C5A059] font-bold uppercase tracking-wider truncate"><%= etiquetaRol %></p>
+                </div>
+            </div>
+        </div>
+
+        <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-1 text-xs">
+            <p class="px-3 pb-1 text-[10px] font-extrabold uppercase tracking-widest text-slate-400">Mi Operación</p>
+            <a href="/mi-clinica/panel?tab=agenda" class="<%= navCls('agenda') %>">
+                <span class="flex items-center gap-2.5"><span>📅</span><span>Agenda de Citas</span></span>
+                <% if (totalPendientesConf > 0) { %><span class="bg-amber-400 text-[#0B1120] text-[10px] font-extrabold px-2 py-0.5 rounded-full"><%= totalPendientesConf %></span><% } %>
+            </a>
+            <a href="/mi-clinica/panel?tab=pacientes" class="<%= navCls('pacientes') %>">
+                <span class="flex items-center gap-2.5"><span>👥</span><span>Pacientes & Expediente</span></span>
+            </a>
+            <a href="/mi-clinica/finanzas" class="flex items-center justify-between px-3.5 py-2.5 rounded-xl text-slate-300 hover:bg-white/10 hover:text-white font-semibold transition">
+                <span class="flex items-center gap-2.5"><span>💰</span><span>Finanzas y Portal</span></span>
+            </a>
+            <a href="/mi-clinica/panel?tab=horario" class="<%= navCls('horario') %>">
+                <span class="flex items-center gap-2.5"><span>🕒</span><span>Horarios y Bloqueos</span></span>
+            </a>
+            <a href="/mi-clinica/mi-firma" class="flex items-center justify-between px-3.5 py-2.5 rounded-xl text-slate-300 hover:bg-white/10 hover:text-white font-semibold transition">
+                <span class="flex items-center gap-2.5"><span>✍️</span><span>Mi Firma y Sello</span></span>
+            </a>
+            <% if (esAdmin) { %>
+                <a href="/mi-clinica/panel?tab=doctores" class="<%= navCls('doctores') %>">
+                    <span class="flex items-center gap-2.5"><span>🦷</span><span>Doctores / Sillones</span></span>
+                </a>
+            <% } %>
+
+            <p class="px-3 pt-4 pb-1 text-[10px] font-extrabold uppercase tracking-widest text-slate-400">Crecimiento & B2B</p>
+            <a href="/mi-clinica/panel?tab=qr" class="<%= navCls('qr') %>">
+                <span class="flex items-center gap-2.5"><span>📲</span><span>Kit QR & Enlace</span></span>
+            </a>
+            <a href="/mi-clinica/panel?tab=insumos" class="<%= navCls('insumos') %>">
+                <span class="flex items-center gap-2.5"><span>📦</span><span>Pedir a Forestadent</span></span>
+            </a>
+            <% if (esAdmin) { %>
+                <a href="/mi-clinica/panel?tab=config" class="<%= navCls('config') %>">
+                    <span class="flex items-center gap-2.5"><span>⚙️</span><span>Web, Logo e IA</span></span>
+                </a>
+            <% } %>
+
+            <div class="mt-4 mx-1 p-3 rounded-xl bg-white/5 border border-white/10 space-y-2">
+                <div class="flex items-center justify-between">
+                    <span class="text-[10px] font-extrabold uppercase tracking-wider <%= saldoIA.es_top ? 'text-[#C5A059]' : 'text-slate-300' %>"><%= saldoIA.es_top ? '👑 Cliente Top' : '⭐ Aliado Regular' %></span>
+                    <span class="text-[10px] font-mono text-slate-400"><%= saldoIA.ym %></span>
+                </div>
+                <div>
+                    <div class="flex justify-between text-[10px] font-bold mb-1">
+                        <span class="text-slate-300">Créditos IA</span>
+                        <span class="text-white"><%= saldoIA.usados %> / <%= saldoIA.limite %></span>
+                    </div>
+                    <div class="w-full h-1.5 bg-white/10 rounded-full overflow-hidden">
+                        <div class="<%= colorBarraIA %> h-full" style="width:<%= saldoIA.porcentaje %>%"></div>
+                    </div>
+                </div>
+                <div class="flex justify-between text-[10px] text-slate-400">
+                    <span>📸 Fotos activas</span>
+                    <span class="text-slate-200 font-bold"><%= fotosActivas %> / <%= saldoIA.limite_fotos %> (<%= pctFotos %>%)</span>
+                </div>
+                <% if (!saldoIA.es_top) { %>
+                    <a href="/mi-clinica/panel?tab=insumos" class="block text-center text-[10px] font-extrabold text-[#C5A059] hover:underline pt-0.5"><%= saldoIA.porcentaje >= 75 ? '⚡ Sube a Top (500 cr.) →' : 'Más compras = 500 créditos →' %></a>
+                <% } else { %>
+                    <p class="text-[9px] text-slate-400 text-center">Bonificado por Forestadent Ecuador</p>
+                <% } %>
+            </div>
+        </nav>
+
+        <div class="p-4 border-t border-white/10 bg-black/25 space-y-2.5 text-xs">
+            <div class="flex items-center justify-between px-1">
+                <span class="text-[11px] font-bold text-slate-300 truncate"><%= nombreUsuarioActivo %></span>
+                <a href="<%= urlPublica %>" target="_blank" class="text-[11px] font-bold text-[#C5A059] hover:underline">Web ↗</a>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <a href="/mi-clinica/cambiar-clave" class="text-center py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-[11px] transition">🔑 Clave</a>
+                <% if (esModoSoporte) { %>
+                    <a href="/mi-clinica/salir-soporte" class="text-center py-2 rounded-xl bg-red-500/20 hover:bg-red-600 text-red-200 hover:text-white font-bold text-[11px] border border-red-500/30 transition">← Admin</a>
+                <% } else { %>
+                    <a href="/mi-clinica/logout" onclick="return confirm('¿Cerrar sesión?');" class="text-center py-2 rounded-xl bg-red-500/20 hover:bg-red-600 text-red-200 hover:text-white font-bold text-[11px] border border-red-500/30 transition">🚪 Salir</a>
+                <% } %>
+            </div>
+        </div>
+    </aside>
+
+    <main class="max-w-7xl mx-auto">
+        <% if (esModoSoporte) { %>
+            <div class="mb-5 px-5 py-3 rounded-2xl bg-indigo-950 text-white border border-indigo-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-md">
+                <div class="text-xs font-bold">🛠️ Modo Soporte Forestadent — Viendo <span class="text-[#C5A059]"><%= c.nombre %></span> (<%= estadoCuenta %>).</div>
+                <a href="/mi-clinica/salir-soporte" class="bg-[#C5A059] hover:bg-amber-500 text-[#0B1120] text-xs font-extrabold px-4 py-1.5 rounded-xl transition whitespace-nowrap">← Volver a Torre de Control</a>
+            </div>
+        <% } %>
+
+        <% if (esSoloLectura) { %>
+            <div class="mb-5 px-5 py-4 rounded-2xl bg-amber-50 border-2 border-amber-400 text-amber-950 flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-xs">
+                <div class="text-xs">
+                    <p class="font-extrabold text-sm">🟡 Cuenta en Modo Solo Lectura</p>
+                    <p class="mt-0.5 text-amber-900">Conservas acceso total para consultar y exportar tus registros. La IA y nuevas citas se reactivan al registrar compras con Forestadent.</p>
+                </div>
+                <a href="/mi-clinica/panel?tab=insumos" class="bg-[#0B1120] hover:bg-slate-800 text-[#C5A059] text-xs font-extrabold px-4 py-2.5 rounded-xl whitespace-nowrap transition">📦 Pedir a Forestadent</a>
+            </div>
+        <% } %>
+
+        <% if (cfgGlobal && cfgGlobal.anuncio_activo && (cfgGlobal.anuncio_titulo || cfgGlobal.anuncio_texto)) { %>
+            <div class="mb-5 px-5 py-3.5 rounded-2xl bg-gradient-to-r from-[#0B1120] to-slate-800 text-white border-l-4 border-[#C5A059] flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+                <div class="text-xs">
+                    <span class="text-[10px] font-extrabold uppercase tracking-widest text-[#C5A059]">📢 Aviso Forestadent Ecuador</span>
+                    <% if (cfgGlobal.anuncio_titulo) { %><p class="font-extrabold text-sm mt-0.5"><%= cfgGlobal.anuncio_titulo %></p><% } %>
+                    <% if (cfgGlobal.anuncio_texto) { %><p class="text-slate-300 mt-0.5"><%= cfgGlobal.anuncio_texto %></p><% } %>
+                </div>
+                <% if (cfgGlobal.anuncio_url) { %><a href="<%= cfgGlobal.anuncio_url %>" target="_blank" class="bg-[#C5A059] hover:bg-amber-500 text-[#0B1120] text-xs font-extrabold px-4 py-2 rounded-xl whitespace-nowrap transition">Ver detalle ↗</a><% } %>
+            </div>
+        <% } %>
+
+        <% if (alertaFlash) { %>
+            <div class="mb-5 px-5 py-3.5 rounded-2xl border text-xs font-bold <%= alertaFlash.tipo === 'error' ? 'bg-red-50 border-red-200 text-red-800' : 'bg-emerald-50 border-emerald-200 text-emerald-900' %>"><%= alertaFlash.texto %></div>
+        <% } else if (okQuery === 'clave') { %>
+            <div class="mb-5 px-5 py-3.5 rounded-2xl border bg-emerald-50 border-emerald-200 text-emerald-900 text-xs font-bold">✅ Contraseña actualizada correctamente.</div>
+        <% } else if (errQuery) { %>
+            <div class="mb-5 px-5 py-3.5 rounded-2xl border bg-red-50 border-red-200 text-red-800 text-xs font-bold">⚠️ <%= errQuery %></div>
+        <% } %>
+
+        <% if (tabActual === 'agenda') { %>
+            <%- include('panel_partials/tab_agenda') %>
+        <% } else if (tabActual === 'pacientes') { %>
+            <%- include('panel_partials/tab_pacientes') %>
+        <% } else if (tabActual === 'horario') { %>
+            <%- include('panel_partials/tab_horario') %>
+        <% } else if (tabActual === 'doctores' && esAdmin) { %>
+            <%- include('panel_partials/tab_doctores') %>
+        <% } else if (tabActual === 'qr') { %>
+            <%- include('panel_partials/tab_qr') %>
+        <% } else if (tabActual === 'insumos') { %>
+            <%- include('panel_partials/tab_insumos') %>
+        <% } else if (tabActual === 'config' && esAdmin) { %>
+            <%- include('panel_partials/tab_config') %>
+        <% } %>
+    </main>
+
+    <script>
+        function toggleSbClinica() {
+            const sb = document.getElementById('sbClinica');
+            const bd = document.getElementById('bdClinica');
+            const oculto = sb.classList.contains('-translate-x-full');
+            sb.classList.toggle('-translate-x-full', !oculto);
+            bd.classList.toggle('hidden', !oculto);
+        }
+    </script>
+</body>
+</html>
