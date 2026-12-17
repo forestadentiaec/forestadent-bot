@@ -1,0 +1,256 @@
+<!-- MÓDULO 1: FILIACIÓN Y ANTECEDENTES DENTALES -->
+<section class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-4 text-xs">
+    <h2 class="text-sm font-extrabold text-slate-900 border-b border-slate-100 pb-2.5">1. Filiación Legal, Motivo de Consulta y Antecedentes Dentales</h2>
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">N.º Paciente *</label>
+            <input type="number" name="numero_paciente" min="1" value="<%= paciente.numero_paciente %>" class="w-full border border-slate-300 rounded-xl p-2 font-mono font-extrabold">
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Cédula / Pasaporte</label>
+            <input type="text" name="cedula" value="<%= paciente.cedula || '' %>" placeholder="Para Portal PDF" class="w-full border border-slate-300 rounded-xl p-2 font-mono">
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Fecha Nacimiento</label>
+            <input type="date" name="fecha_nacimiento" value="<%= paciente.fecha_nacimiento || '' %>" class="w-full border border-slate-300 rounded-xl p-2">
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Sexo</label>
+            <select name="sexo" class="w-full border border-slate-300 rounded-xl p-2 bg-white font-semibold">
+                <option value="">Seleccionar</option>
+                <option value="Femenino" <%= paciente.sexo === 'Femenino' ? 'selected' : '' %>>Femenino</option>
+                <option value="Masculino" <%= paciente.sexo === 'Masculino' ? 'selected' : '' %>>Masculino</option>
+            </select>
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Ocupación / Colegio</label>
+            <input type="text" name="ocupacion" value="<%= paciente.ocupacion || '' %>" class="w-full border border-slate-300 rounded-xl p-2">
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Representante (si menor)</label>
+            <input type="text" name="nombre_representante" value="<%= paciente.nombre_representante || '' %>" placeholder="Padre / Madre" class="w-full border border-slate-300 rounded-xl p-2">
+        </div>
+        <div class="col-span-2">
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Contacto de Emergencia (Nombre y Teléfono)</label>
+            <input type="text" name="contacto_emergencia" value="<%= paciente.contacto_emergencia || '' %>" class="w-full border border-slate-300 rounded-xl p-2">
+        </div>
+    </div>
+
+    <div>
+        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Motivo de consulta (en palabras textuales del paciente)</label>
+        <input type="text" name="m1_motivo_textual" value="<%= m1.motivo_textual || '' %>" placeholder='Ej: "Tengo los colmillos montados y no me gusta cómo muerdo"' class="w-full border border-slate-300 rounded-xl p-2.5">
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Ortodoncia / Ortopedia previa</label>
+            <select name="m1_ortodoncia_previa" class="w-full border border-slate-300 rounded-xl p-2 bg-white font-semibold mb-1.5">
+                <% ['No', 'Sí (finalizada)', 'Sí (inconclusa)'].forEach(op => { %><option value="<%= op %>" <%= m1.ortodoncia_previa === op ? 'selected' : '' %>><%= op %></option><% }) %>
+            </select>
+            <input type="text" name="m1_detalle_ortodoncia_previa" value="<%= m1.detalle_ortodoncia_previa || '' %>" placeholder="Año / aparato / motivo retiro" class="w-full border border-slate-200 rounded-xl p-2">
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Traumatismo dental previo</label>
+            <select name="m1_traumatismo_dental" class="w-full border border-slate-300 rounded-xl p-2 bg-white font-semibold mb-1.5">
+                <% ['No', 'Sí (incisivos)', 'Sí (otras piezas)'].forEach(op => { %><option value="<%= op %>" <%= m1.traumatismo_dental === op ? 'selected' : '' %>><%= op %></option><% }) %>
+            </select>
+            <input type="text" name="m1_detalle_traumatismo" value="<%= m1.detalle_traumatismo || '' %>" placeholder="Piezas / año (riesgo anquilosis)" class="w-full border border-slate-200 rounded-xl p-2">
+        </div>
+        <div class="space-y-1.5">
+            <div>
+                <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Extracciones previas</label>
+                <input type="text" name="m1_extracciones_previas" value="<%= m1.extracciones_previas || '' %>" placeholder="Ej: Ninguna / 14, 24" class="w-full border border-slate-300 rounded-xl p-2">
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <input type="text" name="m1_frecuencia_cepillado" value="<%= m1.frecuencia_cepillado || '3 veces/día' %>" placeholder="Cepillado" class="border border-slate-200 rounded-xl p-2">
+                <input type="text" name="m1_ultima_profilaxis" value="<%= m1.ultima_profilaxis || '' %>" placeholder="Últ. profilaxis" class="border border-slate-200 rounded-xl p-2">
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- MÓDULO 2: ANAMNESIS MÉDICA Y ALERTAS ROJAS -->
+<section class="bg-white rounded-2xl border border-red-200 shadow-xs p-5 space-y-4 text-xs">
+    <h2 class="text-sm font-extrabold text-red-800 border-b border-red-100 pb-2.5">2. Anamnesis Médica y Alertas Rojas (Activan Banner de Seguridad)</h2>
+    <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-2 bg-red-50/50 p-3.5 rounded-xl border border-red-100">
+        <% const checksM2 = [
+            ['m2_alergia_latex', 'alergia_latex', 'Alergia Látex'],
+            ['m2_alergia_niquel', 'alergia_niquel', 'Alergia Níquel'],
+            ['m2_alergia_anestesicos', 'alergia_anestesicos', 'Alerg. Anestésicos'],
+            ['m2_diabetes', 'diabetes', 'Diabetes'],
+            ['m2_coagulacion', 'coagulacion', 'Coagulación'],
+            ['m2_cardiopatia', 'cardiopatia', 'Cardiopatía'],
+            ['m2_asma_rinitis', 'asma_rinitis', 'Asma / Rinitis'],
+            ['m2_epilepsia', 'epilepsia', 'Epilepsia'],
+            ['m2_osteoporosis', 'osteoporosis', 'Osteoporosis'],
+            ['m2_embarazo', 'embarazo', 'Embarazo'],
+            ['m2_bifosfonatos', 'bifosfonatos', 'Bifosfonatos'],
+            ['m2_corticoides', 'corticoides', 'Corticoides'],
+            ['m2_anticoagulantes', 'anticoagulantes', 'Anticoagulantes']
+        ]; %>
+        <% checksM2.forEach(([name, key, lbl]) => { %>
+        <label class="inline-flex items-center gap-1.5 font-bold text-slate-800 cursor-pointer bg-white px-2.5 py-1.5 rounded-lg border border-red-100">
+            <input type="checkbox" name="<%= name %>" value="1" <%= m2[key] ? 'checked' : '' %> class="accent-red-600">
+            <span><%= lbl %></span>
+        </label>
+        <% }) %>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div>
+            <label class="block text-[10px] font-extrabold text-red-700 uppercase mb-1">Alergias (Detalle)</label>
+            <input type="text" name="alergias" value="<%= historia.alergias || 'Ninguna conocida' %>" class="w-full border border-red-200 rounded-xl p-2 font-semibold">
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-600 uppercase mb-1">Medicación actual</label>
+            <input type="text" name="medicacion_actual" value="<%= historia.medicacion_actual || '' %>" placeholder="Ej: Ninguna" class="w-full border border-slate-300 rounded-xl p-2">
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-600 uppercase mb-1">Antecedentes / Cirugías</label>
+            <input type="text" name="antecedentes_medicos" value="<%= historia.antecedentes_medicos || '' %>" class="w-full border border-slate-300 rounded-xl p-2">
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-600 uppercase mb-1">Estirón puberal / Crecimiento</label>
+            <select name="m2_estiron_puberal" class="w-full border border-slate-300 rounded-xl p-2 bg-white font-semibold">
+                <% ['No aplica / Adulto', 'Pre-pico puberal', 'En estirón puberal', 'Post-pico / Menarquia'].forEach(op => { %><option value="<%= op %>" <%= m2.estiron_puberal === op ? 'selected' : '' %>><%= op %></option><% }) %>
+            </select>
+        </div>
+    </div>
+</section>
+
+<!-- MÓDULO 3: EXAMEN EXTRAORAL Y ESTÉTICA FACIAL -->
+<section class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-4 text-xs">
+    <h2 class="text-sm font-extrabold text-slate-900 border-b border-slate-100 pb-2.5">3. Examen Extraoral, Perfil y Estética de Sonrisa</h2>
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Biotipo facial</label>
+            <select name="m3_biotipo_facial" class="w-full border border-slate-300 rounded-xl p-2 bg-white font-semibold">
+                <% ['Mesofacial', 'Dolicofacial', 'Braquifacial'].forEach(op => { %><option value="<%= op %>" <%= m3.biotipo_facial === op ? 'selected' : '' %>><%= op %></option><% }) %>
+            </select>
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Simetría facial</label>
+            <select name="m3_simetria_facial" class="w-full border border-slate-300 rounded-xl p-2 bg-white font-semibold">
+                <% ['Simétrico', 'Asimetría mandibular derecha', 'Asimetría mandibular izquierda'].forEach(op => { %><option value="<%= op %>" <%= m3.simetria_facial === op ? 'selected' : '' %>><%= op %></option><% }) %>
+            </select>
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Tercio inferior</label>
+            <select name="m3_tercio_inferior" class="w-full border border-slate-300 rounded-xl p-2 bg-white font-semibold">
+                <% ['Normal', 'Aumentado', 'Disminuido'].forEach(op => { %><option value="<%= op %>" <%= m3.tercio_inferior === op ? 'selected' : '' %>><%= op %></option><% }) %>
+            </select>
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Sellado labial reposo</label>
+            <select name="m3_sellado_labial" class="w-full border border-slate-300 rounded-xl p-2 bg-white font-semibold">
+                <% ['Competente', 'Incompetente', 'Forzado (hiperactividad mentoniano)'].forEach(op => { %><option value="<%= op %>" <%= m3.sellado_labial === op ? 'selected' : '' %>><%= op %></option><% }) %>
+            </select>
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Perfil facial</label>
+            <select name="m3_perfil_facial" class="w-full border border-slate-300 rounded-xl p-2 bg-white font-semibold">
+                <% ['Recto', 'Convexo', 'Cóncavo'].forEach(op => { %><option value="<%= op %>" <%= m3.perfil_facial === op ? 'selected' : '' %>><%= op %></option><% }) %>
+            </select>
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Ángulo nasolabial</label>
+            <select name="m3_angulo_nasolabial" class="w-full border border-slate-300 rounded-xl p-2 bg-white font-semibold">
+                <% ['Normal (90°-110°)', 'Agudo (<90°)', 'Obtuso (>110°)'].forEach(op => { %><option value="<%= op %>" <%= m3.angulo_nasolabial === op ? 'selected' : '' %>><%= op %></option><% }) %>
+            </select>
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Línea E Ricketts (Sup / Inf)</label>
+            <div class="grid grid-cols-2 gap-1.5">
+                <select name="m3_linea_e_labio_sup" class="border border-slate-300 rounded-xl p-2 bg-white">
+                    <% ['Normal', 'Protrusivo', 'Retrusivo'].forEach(op => { %><option value="<%= op %>" <%= m3.linea_e_labio_sup === op ? 'selected' : '' %>>Sup: <%= op %></option><% }) %>
+                </select>
+                <select name="m3_linea_e_labio_inf" class="border border-slate-300 rounded-xl p-2 bg-white">
+                    <% ['Normal', 'Protrusivo', 'Retrusivo'].forEach(op => { %><option value="<%= op %>" <%= m3.linea_e_labio_inf === op ? 'selected' : '' %>>Inf: <%= op %></option><% }) %>
+                </select>
+            </div>
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Exposición gingival</label>
+            <select name="m3_exposicion_gingival" class="w-full border border-slate-300 rounded-xl p-2 bg-white font-semibold">
+                <% ['Normal', 'Sonrisa gingival leve (2-3mm)', 'Sonrisa gingival severa (>4mm)', 'Exposición baja'].forEach(op => { %><option value="<%= op %>" <%= m3.exposicion_gingival === op ? 'selected' : '' %>><%= op %></option><% }) %>
+            </select>
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Arco de sonrisa</label>
+            <select name="m3_arco_sonrisa" class="w-full border border-slate-300 rounded-xl p-2 bg-white font-semibold">
+                <% ['Consonante', 'Plano', 'Invertido'].forEach(op => { %><option value="<%= op %>" <%= m3.arco_sonrisa === op ? 'selected' : '' %>><%= op %></option><% }) %>
+            </select>
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Corredores bucales</label>
+            <select name="m3_corredores_bucales" class="w-full border border-slate-300 rounded-xl p-2 bg-white font-semibold">
+                <% ['Normales', 'Estrechos', 'Amplios (negativos)'].forEach(op => { %><option value="<%= op %>" <%= m3.corredores_bucales === op ? 'selected' : '' %>><%= op %></option><% }) %>
+            </select>
+        </div>
+        <div class="col-span-2">
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Línea media dental sup. vs. facial</label>
+            <input type="text" name="m3_linea_media_facial" value="<%= m3.linea_media_facial || 'Coincidente' %>" placeholder="Ej: Coincidente / Desviada 2 mm a la derecha" class="w-full border border-slate-300 rounded-xl p-2">
+        </div>
+    </div>
+</section>
+
+<!-- MÓDULO 4: FUNCIONAL, HÁBITOS Y ATM -->
+<section class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-4 text-xs">
+    <h2 class="text-sm font-extrabold text-slate-900 border-b border-slate-100 pb-2.5">4. Análisis Funcional, Hábitos y ATM (Filosofía RC – MIC)</h2>
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Respiración</label>
+            <select name="m4_respiracion" class="w-full border border-slate-300 rounded-xl p-2 bg-white font-semibold">
+                <% ['Nasal', 'Bucal', 'Mixta'].forEach(op => { %><option value="<%= op %>" <%= m4.respiracion === op ? 'selected' : '' %>><%= op %></option><% }) %>
+            </select>
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Deglución</label>
+            <select name="m4_deglucion" class="w-full border border-slate-300 rounded-xl p-2 bg-white font-semibold">
+                <% ['Normal', 'Atípica / Interposición lingual', 'Interposición labial'].forEach(op => { %><option value="<%= op %>" <%= m4.deglucion === op ? 'selected' : '' %>><%= op %></option><% }) %>
+            </select>
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Hábitos</label>
+            <input type="text" name="m4_habitos" value="<%= m4.habitos || 'Ninguno referido' %>" placeholder="Succión, onicofagia..." class="w-full border border-slate-300 rounded-xl p-2">
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Bruxismo</label>
+            <select name="m4_bruxismo" class="w-full border border-slate-300 rounded-xl p-2 bg-white font-semibold">
+                <% ['No', 'Nocturno', 'Diurno', 'Ambos'].forEach(op => { %><option value="<%= op %>" <%= m4.bruxismo === op ? 'selected' : '' %>><%= op %></option><% }) %>
+            </select>
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Ruidos ATM</label>
+            <select name="m4_atm_ruidos" class="w-full border border-slate-300 rounded-xl p-2 bg-white font-semibold">
+                <% ['Sin ruidos', 'Clic derecho', 'Clic izquierdo', 'Clic bilateral', 'Crepitación'].forEach(op => { %><option value="<%= op %>" <%= m4.atm_ruidos === op ? 'selected' : '' %>><%= op %></option><% }) %>
+            </select>
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Dolor ATM / Muscular</label>
+            <select name="m4_atm_dolor" class="w-full border border-slate-300 rounded-xl p-2 bg-white font-semibold">
+                <% ['Sin dolor', 'Dolor articular', 'Dolor muscular (masetero/temp.)', 'Ambos'].forEach(op => { %><option value="<%= op %>" <%= m4.atm_dolor === op ? 'selected' : '' %>><%= op %></option><% }) %>
+            </select>
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Apertura máx. (mm)</label>
+            <input type="text" name="m4_apertura_maxima_mm" value="<%= m4.apertura_maxima_mm || '' %>" placeholder="Ej: 46 mm" class="w-full border border-slate-300 rounded-xl p-2">
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Patrón de apertura</label>
+            <select name="m4_patron_apertura" class="w-full border border-slate-300 rounded-xl p-2 bg-white font-semibold">
+                <% ['Recto', 'Desviación derecha', 'Desviación izquierda', 'Deflexión'].forEach(op => { %><option value="<%= op %>" <%= m4.patron_apertura === op ? 'selected' : '' %>><%= op %></option><% }) %>
+            </select>
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Discrepancia RC–MIC</label>
+            <select name="m4_discrepancia_rc_mic" class="w-full border border-slate-300 rounded-xl p-2 bg-white font-semibold">
+                <% ['No', 'Sí (deslizamiento <2 mm)', 'Sí (deslizamiento >=2 mm)'].forEach(op => { %><option value="<%= op %>" <%= m4.discrepancia_rc_mic === op ? 'selected' : '' %>><%= op %></option><% }) %>
+            </select>
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Detalle RC–MIC / Premat.</label>
+            <input type="text" name="m4_detalle_rc_mic" value="<%= m4.detalle_rc_mic || '' %>" placeholder="Sentido / contacto premat." class="w-full border border-slate-300 rounded-xl p-2">
+        </div>
+    </div>
+</section>

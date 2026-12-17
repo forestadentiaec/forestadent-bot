@@ -2,9 +2,10 @@
     <div>
         <span class="inline-block text-[10px] font-extrabold uppercase tracking-widest text-[#C5A059] bg-[#0B1120] px-3 py-1 rounded-full mb-2">Mini-CRM Clínico</span>
         <h1 class="text-2xl font-extrabold text-slate-900">Base de Pacientes e Historial IA (<%= pacientes.length %>)</h1>
-        <p class="text-xs text-slate-500 mt-0.5">Abre el expediente de cualquier paciente para evoluciones, odontograma, fotos, cotizaciones y PDFs firmados.</p>
+        <p class="text-xs text-slate-500 mt-0.5">Abre el expediente de cualquier paciente para evoluciones, historia de 10 módulos, fotos, cotizaciones y PDFs firmados.</p>
     </div>
-    <div class="flex gap-2">
+    <div class="flex flex-wrap gap-2">
+        <a href="/mi-clinica/historia-clinica-blanco.pdf" target="_blank" class="bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 text-xs font-extrabold px-3.5 py-2.5 rounded-xl shadow-xs transition">🖨️ Historia en Blanco (PDF)</a>
         <a href="/mi-clinica/finanzas" class="bg-[#C5A059] hover:bg-amber-500 text-[#0B1120] text-xs font-extrabold px-4 py-2.5 rounded-xl shadow-xs transition">💰 Finanzas & Portal</a>
         <a href="/mi-clinica/pacientes/exportar-csv" class="bg-[#0B1120] hover:bg-slate-800 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xs transition">⬇️ Exportar (.CSV)</a>
     </div>

@@ -152,7 +152,6 @@ const clinicaSchema = new mongoose.Schema({
     password_hash: { type: String, required: true },
     debe_cambiar_password: { type: Boolean, default: true },
     activo: { type: Boolean, default: true },
-    // Gobernanza Forestadent: 250 Regular / 500 Top + Switch 3 estados
     nivel_aliado: { type: String, enum: ['regular', 'top'], default: 'regular' },
     estado_cuenta: { type: String, enum: ['activo', 'solo_lectura', 'bloqueado'], default: 'activo' },
     creditos_ia_limite: { type: Number, default: 250 },
@@ -181,7 +180,7 @@ const doctorClinicaSchema = new mongoose.Schema({
     clinica_id: { type: mongoose.Schema.Types.ObjectId, ref: 'Clinica', required: true },
     nombre: { type: String, required: true, trim: true },
     especialidad: { type: String, default: 'Ortodoncia' },
-    registro_profesional: { type: String, default: '' }, // Ej: Reg. MSP / SENESCYT
+    registro_profesional: { type: String, default: '' },
     sillon: { type: String, default: 'Sillón 1' },
     telefono_whatsapp: { type: String, default: '' },
     firma_url: { type: String, default: '' },
@@ -203,7 +202,7 @@ const doctorClinicaSchema = new mongoose.Schema({
 doctorClinicaSchema.index({ clinica_id: 1, activo: 1 });
 const DoctorClinica = mongoose.model('DoctorClinica', doctorClinicaSchema);
 
-// 9. MULTI-TENANT: PACIENTES (CON N° CORRELATIVO, CÉDULA Y TOKEN PORTAL)
+// 9. MULTI-TENANT: PACIENTES (FILIACIÓN LEGAL COMPLETA + PORTAL)
 const mensajeChatSchema = new mongoose.Schema({
     rol: { type: String, enum: ['usuario', 'asistente'], required: true },
     texto: { type: String, required: true },
@@ -218,6 +217,9 @@ const pacienteClinicaSchema = new mongoose.Schema({
     nombre: { type: String, required: true, trim: true },
     telefono: { type: String, required: true, trim: true },
     cedula: { type: String, default: '', trim: true },
+    sexo: { type: String, default: '', trim: true },
+    ocupacion: { type: String, default: '', trim: true },
+    contacto_emergencia: { type: String, default: '', trim: true },
     nombre_representante: { type: String, default: '', trim: true },
     fecha_nacimiento: { type: String, default: '' },
     token_portal: { type: String, default: generarTokenPortal, index: true },
@@ -226,7 +228,7 @@ const pacienteClinicaSchema = new mongoose.Schema({
     canal: { type: String, default: 'web_ia' },
     motivo: { type: String, default: '' },
     resumen_ia: { type: String, default: '' },
-    estado: { type: String, default: 'nuevo' }, // 'nuevo', 'contactado', 'agendado', 'en_tratamiento', 'finalizado', 'descartado'
+    estado: { type: String, default: 'nuevo' },
     notas: { type: String, default: '' },
     mensajes: { type: [mensajeChatSchema], default: [] },
     ultima_interaccion: { type: Date, default: Date.now },
@@ -271,12 +273,16 @@ const bloqueoAgendaSchema = new mongoose.Schema({
 bloqueoAgendaSchema.index({ clinica_id: 1, doctor_id: 1, fecha: 1 });
 const BloqueoAgenda = mongoose.model('BloqueoAgenda', bloqueoAgendaSchema);
 
-// 12. ERP: HISTORIA CLÍNICA DE ORTODONCIA (2 FOTOS + BORRADO 30 DÍAS)
+// 12. ERP: HISTORIA CLÍNICA DE ORTODONCIA COMPLETA (10 MÓDULOS + 2 FOTOS + EVOLUCIONES)
 const evolucionClinicaSchema = new mongoose.Schema({
     fecha: { type: Date, default: Date.now },
     doctor_nombre: { type: String, default: '' },
     arco_superior: { type: String, default: '' },
     arco_inferior: { type: String, default: '' },
+    mecanica_aplicada: { type: String, default: '' },
+    higiene: { type: String, default: 'Buena' },
+    cooperacion: { type: String, default: 'Buena' },
+    brackets_despegados: { type: String, default: '' },
     procedimiento: { type: String, required: true },
     indicaciones_paciente: { type: String, default: '' },
     proxima_cita_sugerida: { type: String, default: '' }
@@ -294,12 +300,14 @@ const fotoClinicaSchema = new mongoose.Schema({
 const historiaClinicaSchema = new mongoose.Schema({
     clinica_id: { type: mongoose.Schema.Types.ObjectId, ref: 'Clinica', required: true },
     paciente_id: { type: mongoose.Schema.Types.ObjectId, ref: 'PacienteClinica', required: true, unique: true },
+
+    // Campos base (compatibilidad 100% con expedientes previos)
     alergias: { type: String, default: 'Ninguna conocida' },
     antecedentes_medicos: { type: String, default: '' },
     medicacion_actual: { type: String, default: '' },
     maloclusion: { type: String, default: 'Clase I' },
     sistema_brackets: { type: String, default: 'Autoligado Metálico (BioQuick)' },
-    prescripcion_slot: { type: String, default: '.022' },
+    prescripcion_slot: { type: String, default: '.022 FACE' },
     fecha_inicio_tratamiento: { type: String, default: '' },
     duracion_estimada_meses: { type: Number, default: 18 },
     estado_tratamiento: { type: String, enum: ['valoracion', 'activo', 'retencion', 'finalizado'], default: 'activo' },
@@ -308,6 +316,154 @@ const historiaClinicaSchema = new mongoose.Schema({
     enlace_drive_externo: { type: String, default: '' },
     diagnostico_plan: { type: String, default: '' },
     odontograma_notas: { type: mongoose.Schema.Types.Mixed, default: {} },
+
+    // Módulo 1: Motivo textual y antecedentes odontológicos
+    motivo_antecedentes: {
+        motivo_textual: { type: String, default: '' },
+        ortodoncia_previa: { type: String, default: 'No' },
+        detalle_ortodoncia_previa: { type: String, default: '' },
+        traumatismo_dental: { type: String, default: 'No' },
+        detalle_traumatismo: { type: String, default: '' },
+        extracciones_previas: { type: String, default: '' },
+        frecuencia_cepillado: { type: String, default: '3 veces/día' },
+        ultima_profilaxis: { type: String, default: '' }
+    },
+
+    // Módulo 2: Alertas médicas estructuradas (Semáforo)
+    alertas_sistemicas: {
+        alergia_latex: { type: Boolean, default: false },
+        alergia_niquel: { type: Boolean, default: false },
+        alergia_anestesicos: { type: Boolean, default: false },
+        diabetes: { type: Boolean, default: false },
+        coagulacion: { type: Boolean, default: false },
+        cardiopatia: { type: Boolean, default: false },
+        asma_rinitis: { type: Boolean, default: false },
+        epilepsia: { type: Boolean, default: false },
+        osteoporosis: { type: Boolean, default: false },
+        embarazo: { type: Boolean, default: false },
+        bifosfonatos: { type: Boolean, default: false },
+        corticoides: { type: Boolean, default: false },
+        anticoagulantes: { type: Boolean, default: false },
+        estiron_puberal: { type: String, default: 'No aplica / Adulto' }
+    },
+
+    // Módulo 3: Examen Extraoral y Estética Facial
+    examen_extraoral: {
+        biotipo_facial: { type: String, default: 'Mesofacial' },
+        simetria_facial: { type: String, default: 'Simétrico' },
+        tercio_inferior: { type: String, default: 'Normal' },
+        sellado_labial: { type: String, default: 'Competente' },
+        perfil_facial: { type: String, default: 'Recto' },
+        angulo_nasolabial: { type: String, default: 'Normal (90°-110°)' },
+        linea_e_labio_sup: { type: String, default: 'Normal' },
+        linea_e_labio_inf: { type: String, default: 'Normal' },
+        exposicion_gingival: { type: String, default: 'Normal' },
+        arco_sonrisa: { type: String, default: 'Consonante' },
+        corredores_bucales: { type: String, default: 'Normales' },
+        linea_media_facial: { type: String, default: 'Coincidente' }
+    },
+
+    // Módulo 4: Análisis Funcional, Hábitos y ATM (RC-MIC)
+    examen_funcional_atm: {
+        respiracion: { type: String, default: 'Nasal' },
+        deglucion: { type: String, default: 'Normal' },
+        habitos: { type: String, default: 'Ninguno referido' },
+        bruxismo: { type: String, default: 'No' },
+        atm_ruidos: { type: String, default: 'Sin ruidos' },
+        atm_dolor: { type: String, default: 'Sin dolor' },
+        apertura_maxima_mm: { type: String, default: '' },
+        patron_apertura: { type: String, default: 'Recto' },
+        discrepancia_rc_mic: { type: String, default: 'No' },
+        detalle_rc_mic: { type: String, default: '' }
+    },
+
+    // Módulo 5: Examen Intraoral y Periodontal
+    examen_intraoral: {
+        tipo_denticion: { type: String, default: 'Permanente' },
+        higiene_oral: { type: String, default: 'Buena' },
+        biotipo_gingival: { type: String, default: 'Grueso' },
+        inflamacion_sangrado: { type: String, default: 'Ausente' },
+        recesiones_gingivales: { type: String, default: 'Ninguna' },
+        tejidos_blandos_frenillos: { type: String, default: 'Sin hallazgos patológicos' },
+        amigdalas: { type: String, default: 'Normales' }
+    },
+
+    // Módulo 6: Análisis Oclusal (3 Planos) y Espacio / Bolton
+    analisis_oclusal: {
+        molar_der: { type: String, default: 'Clase I' },
+        molar_izq: { type: String, default: 'Clase I' },
+        canina_der: { type: String, default: 'Clase I' },
+        canina_izq: { type: String, default: 'Clase I' },
+        overjet_mm: { type: String, default: '' },
+        overbite_mm: { type: String, default: '' },
+        mordida_vertical: { type: String, default: 'Normal' },
+        curva_spee: { type: String, default: 'Plana / Normal' },
+        mordida_cruzada: { type: String, default: 'Ausente' },
+        linea_media_sup: { type: String, default: 'Centrada' },
+        linea_media_inf: { type: String, default: 'Centrada' },
+        discrepancia_sup_mm: { type: String, default: '' },
+        discrepancia_inf_mm: { type: String, default: '' },
+        bolton_anterior: { type: String, default: 'Normal' },
+        bolton_total: { type: String, default: 'Normal' }
+    },
+
+    // Módulo 7: Estudios Imagenológicos y Cefalometría
+    estudios_cefalometria: {
+        fecha_panoramica: { type: String, default: '' },
+        estado_radicular: { type: String, default: 'Normal' },
+        crestas_oseas: { type: String, default: 'Normales' },
+        terceros_molares: { type: String, default: '' },
+        hallazgos_panoramica: { type: String, default: '' },
+        sna: { type: String, default: '' },
+        snb: { type: String, default: '' },
+        anb: { type: String, default: '' },
+        wits: { type: String, default: '' },
+        fma: { type: String, default: '' },
+        eje_facial: { type: String, default: '' },
+        u1_sn: { type: String, default: '' },
+        impa: { type: String, default: '' },
+        interincisivo: { type: String, default: '' },
+        cvm_estadio: { type: String, default: 'No evaluado' },
+        estudios_adjuntos: { type: String, default: '' }
+    },
+
+    // Módulo 8: Diagnóstico Integral y Plan Biomecánico
+    diagnostico_integral: {
+        esqueletal: { type: String, default: '' },
+        dental: { type: String, default: '' },
+        funcional: { type: String, default: '' },
+        periodontal_estetico: { type: String, default: '' },
+        manejo_espacio: { type: String, default: 'Sin extracciones' },
+        piezas_extraccion: { type: String, default: '' },
+        tipo_anclaje: { type: String, default: 'Moderado' },
+        auxiliares: { type: String, default: '' },
+        interconsultas: { type: String, default: '' },
+        pronostico: { type: String, default: 'Favorable' },
+        plan_retencion_previsto: { type: String, default: '' }
+    },
+
+    // Módulo 9: Hoja de Cementado (Bonding)
+    cementado: {
+        fecha_sup: { type: String, default: '' },
+        fecha_inf: { type: String, default: '' },
+        adhesivo_resina: { type: String, default: '' },
+        altura_brackets: { type: String, default: 'Estándar FACE / MBT' },
+        tubos_bandas: { type: String, default: '' }
+    },
+
+    // Módulo 10: Alta y Controles de Retención
+    retencion_alta: {
+        rx_final_paralelismo: { type: String, default: 'Pendiente' },
+        objetivos_cumplidos: { type: String, default: '' },
+        retenedor_sup: { type: String, default: '' },
+        retenedor_inf: { type: String, default: '' },
+        fecha_entrega_retenedores: { type: String, default: '' },
+        control_1m: { type: String, default: '' },
+        control_3m: { type: String, default: '' },
+        control_6m: { type: String, default: '' },
+        control_12m: { type: String, default: '' }
+    },
+
     fotos: { type: [fotoClinicaSchema], default: [] },
     evoluciones: { type: [evolucionClinicaSchema], default: [] },
     fecha_actualizacion: { type: Date, default: Date.now }

@@ -1,0 +1,125 @@
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+    <!-- 2 FOTOS OPTIMIZADAS -->
+    <div class="lg:col-span-6 bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div>
+                <h2 class="text-sm font-extrabold text-slate-900">📸 Antes y Después (2 Fotos Clave)</h2>
+                <p class="text-[11px] text-slate-500">Se comprimen en tu navegador (~110 KB) antes de subir.</p>
+            </div>
+            <span class="text-[10px] font-bold px-2.5 py-1 rounded-full <%= cloudActivo ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800' %>">
+                <%= cloudActivo ? '☁️ Listo' : '⏳ Falta Cloudinary' %>
+            </span>
+        </div>
+
+        <% if (diasRestantesBorrado !== null) { %>
+        <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] font-bold text-amber-900">
+            ⏳ Tratamiento finalizado: limpieza automática de fotos programada en <strong><%= diasRestantesBorrado %> día(s)</strong>. El historial escrito se conserva siempre.
+        </div>
+        <% } %>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="border border-slate-200 rounded-xl p-3 bg-slate-50/70 space-y-2">
+                <p class="text-[11px] font-extrabold uppercase text-slate-700">1. Foto de Llegada</p>
+                <% if (fotoInicio) { %>
+                    <a href="<%= fotoInicio.url %>" target="_blank"><img src="<%= fotoInicio.url %>" alt="Llegada" class="w-full h-40 object-cover rounded-lg border border-slate-200"></a>
+                    <form action="/mi-clinica/paciente/<%= paciente._id %>/foto/inicio/eliminar" method="POST" onsubmit="return confirm('¿Eliminar foto de llegada?');">
+                        <button type="submit" <%= esSoloLectura ? 'disabled' : '' %> class="w-full text-[11px] font-bold text-red-600 bg-red-50 hover:bg-red-100 py-1.5 rounded-lg">🗑 Borrar</button>
+                    </form>
+                <% } else { %>
+                    <div class="h-40 rounded-lg border-2 border-dashed border-slate-300 flex items-center justify-center text-xs text-slate-400">Sin foto inicial</div>
+                <% } %>
+                <label class="block text-center cursor-pointer bg-[#0B1120] hover:bg-slate-800 text-[#C5A059] text-[11px] font-extrabold py-2 rounded-lg transition">
+                    <span id="lblSubirInicio"><%= fotoInicio ? '🔄 Reemplazar' : '📤 Subir Llegada' %></span>
+                    <input type="file" accept="image/*" class="hidden" <%= esSoloLectura ? 'disabled' : '' %> onchange="comprimirYSubirFoto(this, 'inicio')">
+                </label>
+            </div>
+
+            <div class="border border-slate-200 rounded-xl p-3 bg-slate-50/70 space-y-2">
+                <p class="text-[11px] font-extrabold uppercase text-slate-700">2. Foto Final / Alta</p>
+                <% if (fotoFinal) { %>
+                    <a href="<%= fotoFinal.url %>" target="_blank"><img src="<%= fotoFinal.url %>" alt="Final" class="w-full h-40 object-cover rounded-lg border border-slate-200"></a>
+                    <form action="/mi-clinica/paciente/<%= paciente._id %>/foto/final/eliminar" method="POST" onsubmit="return confirm('¿Eliminar foto final?');">
+                        <button type="submit" <%= esSoloLectura ? 'disabled' : '' %> class="w-full text-[11px] font-bold text-red-600 bg-red-50 hover:bg-red-100 py-1.5 rounded-lg">🗑 Borrar</button>
+                    </form>
+                <% } else { %>
+                    <div class="h-40 rounded-lg border-2 border-dashed border-slate-300 flex items-center justify-center text-xs text-slate-400">Sin foto final</div>
+                <% } %>
+                <label class="block text-center cursor-pointer bg-[#0B1120] hover:bg-slate-800 text-[#C5A059] text-[11px] font-extrabold py-2 rounded-lg transition">
+                    <span id="lblSubirFinal"><%= fotoFinal ? '🔄 Reemplazar' : '📤 Subir Final' %></span>
+                    <input type="file" accept="image/*" class="hidden" <%= esSoloLectura ? 'disabled' : '' %> onchange="comprimirYSubirFoto(this, 'final')">
+                </label>
+            </div>
+        </div>
+    </div>
+
+    <!-- DOCUMENTOS FIRMADOS EN 1 CLIC (PDF) -->
+    <div class="lg:col-span-6 bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div>
+                <h2 class="text-sm font-extrabold text-slate-900">📄 Emitir Documentos Firmados (PDF)</h2>
+                <p class="text-[11px] text-slate-500">Incluyen logo del consultorio y firma precargada del doctor.</p>
+            </div>
+            <% if (!doctorDefecto?.firma_url) { %>
+                <a href="/mi-clinica/mi-firma" class="text-[10px] font-extrabold bg-amber-100 text-amber-900 px-2.5 py-1 rounded-lg">⚠️ Cargar firma</a>
+            <% } else { %>
+                <span class="text-[10px] font-extrabold bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-lg">✅ Firma lista</span>
+            <% } %>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+            <a href="/mi-clinica/paciente/<%= paciente._id %>/pdf/historia-completa" target="_blank" class="text-center bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold py-2.5 px-3 rounded-xl">⬇️ Historia Clínica Completa PDF</a>
+            <a href="/mi-clinica/historia-clinica-blanco.pdf" target="_blank" class="text-center bg-slate-100 hover:bg-slate-200 text-slate-800 font-extrabold py-2.5 px-3 rounded-xl border border-slate-200">🖨️ Modelo en Blanco (Esfero)</a>
+        </div>
+
+        <details open class="border border-slate-200 rounded-xl overflow-hidden">
+            <summary class="px-4 py-2.5 bg-slate-50 text-xs font-extrabold text-slate-800 cursor-pointer">💊 Receta Médica</summary>
+            <form action="/mi-clinica/paciente/<%= paciente._id %>/pdf/receta" method="POST" target="_blank" class="p-3.5 space-y-2.5 text-xs">
+                <% if (esAdmin && doctores.length > 1) { %>
+                <select name="doctor_id" class="w-full border border-slate-300 rounded-lg p-2 bg-white font-semibold">
+                    <% doctores.forEach(d => { %><option value="<%= d._id %>" <%= String(d._id) === String(doctorDefecto?._id) ? 'selected' : '' %>>Firma: <%= d.nombre %></option><% }) %>
+                </select>
+                <% } %>
+                <textarea name="contenido" rows="3" required placeholder="Ej: 1. Ibuprofeno 400 mg — 1 tableta cada 8h por 3 días si presenta molestia.&#10;2. Cera de ortodoncia." class="w-full border border-slate-300 rounded-lg p-2"></textarea>
+                <input type="text" name="indicaciones" placeholder="Indicaciones extra (opcional)" class="w-full border border-slate-300 rounded-lg p-2">
+                <button type="submit" class="w-full bg-[#0B1120] hover:bg-slate-800 text-[#C5A059] font-extrabold py-2 rounded-lg">⬇️ Generar Receta PDF</button>
+            </form>
+        </details>
+
+        <details class="border border-slate-200 rounded-xl overflow-hidden">
+            <summary class="px-4 py-2.5 bg-slate-50 text-xs font-extrabold text-slate-800 cursor-pointer">🏫 Certificado de Asistencia / Justificante</summary>
+            <form action="/mi-clinica/paciente/<%= paciente._id %>/pdf/certificado" method="POST" target="_blank" class="p-3.5 space-y-2.5 text-xs">
+                <% if (esAdmin && doctores.length > 1) { %>
+                <select name="doctor_id" class="w-full border border-slate-300 rounded-lg p-2 bg-white font-semibold">
+                    <% doctores.forEach(d => { %><option value="<%= d._id %>" <%= String(d._id) === String(doctorDefecto?._id) ? 'selected' : '' %>>Firma: <%= d.nombre %></option><% }) %>
+                </select>
+                <% } %>
+                <input type="text" name="motivo" value="control programado de tratamiento de ortodoncia" class="w-full border border-slate-300 rounded-lg p-2">
+                <input type="text" name="horario_atencion" placeholder="Horario de atención (Ej: 10:00 a 10:45)" class="w-full border border-slate-300 rounded-lg p-2">
+                <input type="text" name="reposo" placeholder="Observación o reposo (Opcional)" class="w-full border border-slate-300 rounded-lg p-2">
+                <button type="submit" class="w-full bg-[#0B1120] hover:bg-slate-800 text-[#C5A059] font-extrabold py-2 rounded-lg">⬇️ Generar Certificado PDF</button>
+            </form>
+        </details>
+
+        <details class="border border-slate-200 rounded-xl overflow-hidden">
+            <summary class="px-4 py-2.5 bg-slate-50 text-xs font-extrabold text-slate-800 cursor-pointer">🩻 Orden de Radiografías / Estudios</summary>
+            <form action="/mi-clinica/paciente/<%= paciente._id %>/pdf/orden_estudios" method="POST" target="_blank" class="p-3.5 space-y-2.5 text-xs">
+                <% if (esAdmin && doctores.length > 1) { %>
+                <select name="doctor_id" class="w-full border border-slate-300 rounded-lg p-2 bg-white font-semibold">
+                    <% doctores.forEach(d => { %><option value="<%= d._id %>" <%= String(d._id) === String(doctorDefecto?._id) ? 'selected' : '' %>>Firma: <%= d.nombre %></option><% }) %>
+                </select>
+                <% } %>
+                <div class="grid grid-cols-1 gap-1.5">
+                    <% ['Radiografía Panorámica Digital', 'Radiografía Cefalométrica Lateral', 'Fotografías Clínicas Intra y Extraorales', 'Escaneo Intraoral 3D / Modelos Digitales', 'Tomografía Cone Beam (CBCT)'].forEach(est => { %>
+                    <label class="inline-flex items-center gap-2 font-semibold text-slate-700 cursor-pointer">
+                        <input type="checkbox" name="estudios[]" value="<%= est %>" class="rounded">
+                        <span><%= est %></span>
+                    </label>
+                    <% }) %>
+                </div>
+                <textarea name="contenido" rows="2" placeholder="Notas o piezas específicas para el centro radiológico..." class="w-full border border-slate-300 rounded-lg p-2"></textarea>
+                <button type="submit" class="w-full bg-[#0B1120] hover:bg-slate-800 text-[#C5A059] font-extrabold py-2 rounded-lg">⬇️ Generar Orden PDF</button>
+            </form>
+        </details>
+    </div>
+</div>

@@ -1,0 +1,139 @@
+<!-- Tarjetas de Resumen Clínico Instantáneo -->
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+        <p class="text-[10px] font-extrabold text-slate-400 uppercase">Sistema y Prescripción</p>
+        <p class="font-extrabold text-slate-900 text-sm mt-1"><%= historia.sistema_brackets || 'Por definir' %></p>
+        <p class="text-[11px] text-slate-500 mt-0.5"><%= historia.prescripcion_slot || '.022' %> · Estado: <strong class="uppercase text-sky-700"><%= historia.estado_tratamiento || 'activo' %></strong></p>
+    </div>
+    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+        <p class="text-[10px] font-extrabold text-slate-400 uppercase">Diagnóstico Oclusal</p>
+        <p class="font-extrabold text-slate-900 text-sm mt-1"><%= historia.maloclusion || 'Clase I' %></p>
+        <p class="text-[11px] text-slate-500 mt-0.5">OJ: <%= m6.overjet_mm || '—' %> mm · OB: <%= m6.overbite_mm || '—' %> · <%= m8.manejo_espacio || 'Sin ext.' %></p>
+    </div>
+    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+        <p class="text-[10px] font-extrabold text-slate-400 uppercase">Cementado y Plan</p>
+        <p class="font-extrabold text-slate-900 text-sm mt-1"><%= historia.duracion_estimada_meses || 18 %> meses est.</p>
+        <p class="text-[11px] text-slate-500 mt-0.5">Sup: <%= m9.fecha_sup || 'Pend.' %> · Inf: <%= m9.fecha_inf || 'Pend.' %></p>
+    </div>
+    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex flex-col justify-between">
+        <div>
+            <p class="text-[10px] font-extrabold text-slate-400 uppercase">Créditos IA / Fotos Red</p>
+            <p class="font-extrabold text-slate-900 text-sm mt-1">⚡ <%= saldoIA.disponibles %>/<%= saldoIA.limite %> IA · 📸 <%= fotosClinica %>/<%= saldoIA.limite_fotos %></p>
+        </div>
+        <button type="button" onclick="activarSubtab('anamnesis')" class="text-left text-[11px] font-extrabold text-sky-700 hover:underline mt-1">Editar historia completa (10 módulos) →</button>
+    </div>
+</div>
+
+<!-- Formulario Rápido de Control Mensual + Copiloto IA -->
+<div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+        <div>
+            <h2 class="text-sm font-extrabold text-slate-900">📝 Registrar Control Mensual / Evolución</h2>
+            <p class="text-[11px] text-slate-500">Registra arcos, mecánica, higiene y cooperación en 15 segundos.</p>
+        </div>
+        <button type="button" id="btnCopilotoIA" onclick="mejorarNotaIA()" <%= esSoloLectura ? 'disabled' : '' %> class="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white text-[11px] font-extrabold px-3.5 py-2 rounded-xl transition">
+            ✨ Redactar con IA (1 crédito)
+        </button>
+    </div>
+
+    <datalist id="listaArcosOrto">
+        <option value=".012 NiTi Termoactivo"></option>
+        <option value=".014 NiTi Termoactivo"></option>
+        <option value=".016 NiTi Termoactivo"></option>
+        <option value=".016x.022 NiTi"></option>
+        <option value=".017x.025 NiTi"></option>
+        <option value=".019x.025 NiTi"></option>
+        <option value=".016x.022 Acero"></option>
+        <option value=".017x.025 Acero"></option>
+        <option value=".019x.025 Acero"></option>
+        <option value=".019x.025 TMA"></option>
+        <option value="Alineador / Etapa"></option>
+    </datalist>
+
+    <form action="/mi-clinica/paciente/<%= paciente._id %>/evolucion" method="POST" class="space-y-3 text-xs">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div>
+                <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Arco Superior</label>
+                <input type="text" name="arco_superior" id="evArcoSup" list="listaArcosOrto" placeholder="Ej: .016 NiTi" class="w-full border border-slate-300 rounded-xl p-2.5">
+            </div>
+            <div>
+                <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Arco Inferior</label>
+                <input type="text" name="arco_inferior" id="evArcoInf" list="listaArcosOrto" placeholder="Ej: .014 NiTi" class="w-full border border-slate-300 rounded-xl p-2.5">
+            </div>
+            <div>
+                <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Mecánica / Elásticos / IPR</label>
+                <input type="text" name="mecanica_aplicada" id="evMecanica" placeholder="Ej: Cadena 13-23, Elást. Cl. II 3/16 4.5oz" class="w-full border border-slate-300 rounded-xl p-2.5">
+            </div>
+            <div>
+                <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Próximo Control</label>
+                <input type="text" name="proxima_cita_sugerida" placeholder="Ej: En 4 semanas" class="w-full border border-slate-300 rounded-xl p-2.5">
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
+            <div>
+                <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Semáforo Higiene Oral</label>
+                <select name="higiene" class="w-full border border-slate-300 bg-white rounded-lg p-2 font-bold">
+                    <option value="Buena">🟢 Buena</option>
+                    <option value="Regular">🟡 Regular (reforzar cepillado)</option>
+                    <option value="Mala">🔴 Deficiente (riesgo descalcificación)</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Cooperación (Elásticos / Citas)</label>
+                <select name="cooperacion" class="w-full border border-slate-300 bg-white rounded-lg p-2 font-bold">
+                    <option value="Buena">🟢 Buena / Colaborador</option>
+                    <option value="Regular">🟡 Regular</option>
+                    <option value="Mala">🔴 Baja (afecta tiempo de tratamiento)</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Brackets Despegados / Recementados</label>
+                <input type="text" name="brackets_despegados" placeholder="Ej: Ninguno · o pieza 36, 12" class="w-full border border-slate-300 bg-white rounded-lg p-2">
+            </div>
+        </div>
+
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Procedimiento realizado (o escribe apuntes rápidos y pulsa "Redactar con IA") *</label>
+            <textarea name="procedimiento" id="evProcedimiento" required rows="3" placeholder="Ej: cambio arco 016 niti sup, cadena 13-23, recementado 12..." class="w-full border border-slate-300 rounded-xl p-2.5"></textarea>
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Indicaciones para el paciente (visible en su Portal PDF)</label>
+            <textarea name="indicaciones_paciente" id="evIndicaciones" rows="2" placeholder="Ej: Usar elásticos 18h/día, evitar alimentos duros..." class="w-full border border-slate-300 rounded-xl p-2.5"></textarea>
+        </div>
+        <div class="text-right">
+            <button type="submit" <%= esSoloLectura ? 'disabled' : '' %> class="bg-[#0B1120] hover:bg-slate-800 disabled:opacity-40 text-[#C5A059] font-extrabold text-xs uppercase px-5 py-2.5 rounded-xl transition">➕ Guardar Evolución</button>
+        </div>
+    </form>
+
+    <!-- Historial de Evoluciones -->
+    <div class="pt-4 border-t border-slate-100 space-y-3">
+        <h3 class="text-xs font-extrabold text-slate-500 uppercase">Historial de Controles (<%= (historia.evoluciones || []).length %>)</h3>
+        <% if (!historia.evoluciones || historia.evoluciones.length === 0) { %>
+            <p class="text-xs text-slate-400 py-3">Aún no hay evoluciones clínicas registradas para este paciente.</p>
+        <% } else { %>
+            <% historia.evoluciones.forEach(ev => { %>
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1.5">
+                <div class="flex flex-wrap justify-between gap-2 text-[11px]">
+                    <span class="font-extrabold text-slate-800"><%= new Date(ev.fecha).toLocaleDateString('es-EC', { day:'2-digit', month:'short', year:'numeric' }) %> · <%= ev.doctor_nombre || clinica.nombre %></span>
+                    <span class="font-mono text-sky-700 font-bold">
+                        <% if (ev.arco_superior) { %>Sup: <%= ev.arco_superior %><% } %>
+                        <% if (ev.arco_inferior) { %> · Inf: <%= ev.arco_inferior %><% } %>
+                    </span>
+                </div>
+                <% if (ev.mecanica_aplicada || ev.brackets_despegados) { %>
+                <div class="flex flex-wrap gap-2 text-[11px] font-semibold">
+                    <% if (ev.mecanica_aplicada) { %><span class="bg-indigo-50 text-indigo-800 px-2 py-0.5 rounded-md">⚙️ <%= ev.mecanica_aplicada %></span><% } %>
+                    <% if (ev.brackets_despegados) { %><span class="bg-amber-100 text-amber-900 px-2 py-0.5 rounded-md">🔧 Despegados: <%= ev.brackets_despegados %></span><% } %>
+                    <span class="bg-slate-200/70 text-slate-700 px-2 py-0.5 rounded-md">Higiene: <%= ev.higiene || 'Buena' %> · Coop: <%= ev.cooperacion || 'Buena' %></span>
+                </div>
+                <% } %>
+                <p class="text-slate-700 leading-relaxed whitespace-pre-line"><%= ev.procedimiento %></p>
+                <% if (ev.indicaciones_paciente) { %>
+                    <p class="text-[11px] text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg">💡 Indicaciones: <%= ev.indicaciones_paciente %></p>
+                <% } %>
+            </div>
+            <% }) %>
+        <% } %>
+    </div>
+</div>

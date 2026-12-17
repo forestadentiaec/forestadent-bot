@@ -1,0 +1,158 @@
+<!-- MÓDULO 7: IMAGENOLOGÍA Y CEFALOMETRÍA -->
+<section class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-4 text-xs">
+    <h2 class="text-sm font-extrabold text-slate-900 border-b border-slate-100 pb-2.5">7. Estudios Imagenológicos y Cefalometría</h2>
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Fecha Rx Panorámica</label>
+            <input type="date" name="m7_fecha_panoramica" value="<%= m7.fecha_panoramica || '' %>" class="w-full border border-slate-300 rounded-xl p-2">
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Estado Radicular</label>
+            <select name="m7_estado_radicular" class="w-full border border-slate-300 rounded-xl p-2 bg-white">
+                <% ['Normal', 'Raíces cortas', 'Reabsorción previa', 'Dilaceración'].forEach(op => { %><option value="<%= op %>" <%= m7.estado_radicular === op ? 'selected' : '' %>><%= op %></option><% }) %>
+            </select>
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Crestas Óseas</label>
+            <select name="m7_crestas_oseas" class="w-full border border-slate-300 rounded-xl p-2 bg-white">
+                <% ['Normales', 'Pérdida ósea leve', 'Pérdida ósea moderada/severa'].forEach(op => { %><option value="<%= op %>" <%= m7.crestas_oseas === op ? 'selected' : '' %>><%= op %></option><% }) %>
+            </select>
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Estadio CVM (Crecimiento)</label>
+            <select name="m7_cvm_estadio" class="w-full border border-slate-300 rounded-xl p-2 bg-white">
+                <% ['No evaluado', 'CVM I', 'CVM II', 'CVM III (Pico)', 'CVM IV', 'CVM V', 'CVM VI (Adulto)'].forEach(op => { %><option value="<%= op %>" <%= m7.cvm_estadio === op ? 'selected' : '' %>><%= op %></option><% }) %>
+            </select>
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Terceros Molares</label>
+            <input type="text" name="m7_terceros_molares" value="<%= m7.terceros_molares || '' %>" placeholder="18/28/38/48" class="w-full border border-slate-300 rounded-xl p-2">
+        </div>
+        <div class="col-span-2 sm:col-span-3">
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Hallazgos en Panorámica / Cóndilos / Senos</label>
+            <input type="text" name="m7_hallazgos_panoramica" value="<%= m7.hallazgos_panoramica || '' %>" placeholder="Supernumerarios, retenciones, quistes, simetría condilar..." class="w-full border border-slate-300 rounded-xl p-2">
+        </div>
+        <div class="col-span-2">
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Estudios Adjuntos</label>
+            <input type="text" name="m7_estudios_adjuntos" value="<%= m7.estudios_adjuntos || '' %>" placeholder="Ej: Panorámica, Cefalo, Escaneo 3D STL, CBCT" class="w-full border border-slate-300 rounded-xl p-2">
+        </div>
+    </div>
+
+    <!-- Cuadro Cefalométrico con Normas de Referencia -->
+    <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+        <p class="text-[11px] font-extrabold text-slate-700 uppercase mb-2.5">📐 Valores Cefalométricos Clave (con norma de referencia)</p>
+        <div class="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 gap-2">
+            <div><label class="block text-[10px] font-bold text-slate-500">SNA (82°)</label><input type="text" name="m7_sna" value="<%= m7.sna || '' %>" class="w-full border border-slate-300 bg-white rounded-lg p-1.5 font-mono text-center"></div>
+            <div><label class="block text-[10px] font-bold text-slate-500">SNB (80°)</label><input type="text" name="m7_snb" value="<%= m7.snb || '' %>" class="w-full border border-slate-300 bg-white rounded-lg p-1.5 font-mono text-center"></div>
+            <div><label class="block text-[10px] font-bold text-slate-500">ANB (2°)</label><input type="text" name="m7_anb" value="<%= m7.anb || '' %>" class="w-full border border-slate-300 bg-white rounded-lg p-1.5 font-mono text-center"></div>
+            <div><label class="block text-[10px] font-bold text-slate-500">Wits (0mm)</label><input type="text" name="m7_wits" value="<%= m7.wits || '' %>" class="w-full border border-slate-300 bg-white rounded-lg p-1.5 font-mono text-center"></div>
+            <div><label class="block text-[10px] font-bold text-slate-500">FMA (25°)</label><input type="text" name="m7_fma" value="<%= m7.fma || '' %>" class="w-full border border-slate-300 bg-white rounded-lg p-1.5 font-mono text-center"></div>
+            <div><label class="block text-[10px] font-bold text-slate-500">Eje F. (90°)</label><input type="text" name="m7_eje_facial" value="<%= m7.eje_facial || '' %>" class="w-full border border-slate-300 bg-white rounded-lg p-1.5 font-mono text-center"></div>
+            <div><label class="block text-[10px] font-bold text-slate-500">U1-SN (103°)</label><input type="text" name="m7_u1_sn" value="<%= m7.u1_sn || '' %>" class="w-full border border-slate-300 bg-white rounded-lg p-1.5 font-mono text-center"></div>
+            <div><label class="block text-[10px] font-bold text-slate-500">IMPA (92°)</label><input type="text" name="m7_impa" value="<%= m7.impa || '' %>" class="w-full border border-slate-300 bg-white rounded-lg p-1.5 font-mono text-center"></div>
+            <div><label class="block text-[10px] font-bold text-slate-500">Interinc (131°)</label><input type="text" name="m7_interincisivo" value="<%= m7.interincisivo || '' %>" class="w-full border border-slate-300 bg-white rounded-lg p-1.5 font-mono text-center"></div>
+        </div>
+    </div>
+</section>
+
+<!-- MÓDULO 8: DIAGNÓSTICO INTEGRAL Y PLAN DE TRATAMIENTO -->
+<section class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-4 text-xs">
+    <h2 class="text-sm font-extrabold text-slate-900 border-b border-slate-100 pb-2.5">8. Diagnóstico Integral (4 Ejes) y Plan Biomecánico</h2>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div><label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Diagnóstico Esqueletal</label><input type="text" name="m8_esqueletal" value="<%= m8.esqueletal || '' %>" placeholder="Ej: Clase II esqueletal por retrognatismo mandibular..." class="w-full border border-slate-300 rounded-xl p-2"></div>
+        <div><label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Diagnóstico Dental</label><input type="text" name="m8_dental" value="<%= m8.dental || '' %>" placeholder="Ej: Apiñamiento severo anteroinferior, overjet 5 mm..." class="w-full border border-slate-300 rounded-xl p-2"></div>
+        <div><label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Diagnóstico Funcional / ATM</label><input type="text" name="m8_funcional" value="<%= m8.funcional || '' %>" placeholder="Ej: Respirador bucal, deslizamiento RC-MIC..." class="w-full border border-slate-300 rounded-xl p-2"></div>
+        <div><label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Diagnóstico Periodontal y Estético</label><input type="text" name="m8_periodontal_estetico" value="<%= m8.periodontal_estetico || '' %>" placeholder="Ej: Biotipo fino en incisivos inferiores, sonrisa gingival..." class="w-full border border-slate-300 rounded-xl p-2"></div>
+    </div>
+
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-2 border-t border-slate-100">
+        <div class="col-span-2">
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Sistema de Brackets / Aparatología</label>
+            <input type="text" name="sistema_brackets" value="<%= historia.sistema_brackets || '' %>" placeholder="Ej: BioQuick FACE / QuicKlear III" class="w-full border border-slate-300 rounded-xl p-2 font-semibold">
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Prescripción / Slot</label>
+            <select name="prescripcion_slot" class="w-full border border-slate-300 rounded-xl p-2 bg-white font-semibold">
+                <% ['.022 FACE', '.022 MBT', '.022 Roth', '.018 Roth', 'Alineadores', 'Ortopedia'].forEach(s => { %><option value="<%= s %>" <%= historia.prescripcion_slot === s ? 'selected' : '' %>><%= s %></option><% }) %>
+            </select>
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Inicio Tratamiento</label>
+            <input type="date" name="fecha_inicio_tratamiento" value="<%= historia.fecha_inicio_tratamiento || '' %>" class="w-full border border-slate-300 rounded-xl p-2">
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Duración (Meses)</label>
+            <input type="number" name="duracion_estimada_meses" min="1" max="60" value="<%= historia.duracion_estimada_meses || 18 %>" class="w-full border border-slate-300 rounded-xl p-2 font-bold">
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Estado Tratamiento</label>
+            <select name="estado_tratamiento" class="w-full border border-slate-300 rounded-xl p-2 bg-white font-extrabold">
+                <option value="valoracion" <%= historia.estado_tratamiento === 'valoracion' ? 'selected' : '' %>>🔍 Valoración</option>
+                <option value="activo" <%= historia.estado_tratamiento === 'activo' ? 'selected' : '' %>>🦷 Activo</option>
+                <option value="retencion" <%= historia.estado_tratamiento === 'retencion' ? 'selected' : '' %>>🛡️ Retención</option>
+                <option value="finalizado" <%= historia.estado_tratamiento === 'finalizado' ? 'selected' : '' %>>🏁 Finalizado (30d)</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Manejo de Espacio</label>
+            <select name="m8_manejo_espacio" class="w-full border border-slate-300 rounded-xl p-2 bg-white font-semibold">
+                <% ['Sin extracciones', 'Extracciones terapéuticas', 'Stripping / IPR', 'Expansión', 'Distalización', 'Mixto'].forEach(op => { %><option value="<%= op %>" <%= m8.manejo_espacio === op ? 'selected' : '' %>><%= op %></option><% }) %>
+            </select>
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Piezas a extraer / IPR</label>
+            <input type="text" name="m8_piezas_extraccion" value="<%= m8.piezas_extraccion || '' %>" placeholder="Ej: 14, 24, 34, 44" class="w-full border border-slate-300 rounded-xl p-2">
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Anclaje</label>
+            <select name="m8_tipo_anclaje" class="w-full border border-slate-300 rounded-xl p-2 bg-white">
+                <% ['Mínimo', 'Moderado', 'Máximo', 'Esqueletal (Microimplantes / TADs)'].forEach(op => { %><option value="<%= op %>" <%= m8.tipo_anclaje === op ? 'selected' : '' %>><%= op %></option><% }) %>
+            </select>
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Pronóstico</label>
+            <select name="m8_pronostico" class="w-full border border-slate-300 rounded-xl p-2 bg-white font-semibold">
+                <% ['Favorable', 'Reservado', 'Complejo / Multidisciplinario'].forEach(op => { %><option value="<%= op %>" <%= m8.pronostico === op ? 'selected' : '' %>><%= op %></option><% }) %>
+            </select>
+        </div>
+        <div class="sm:col-span-2">
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Auxiliares (ATP, Hyrax, TADs, Quad-Helix, Planos)</label>
+            <input type="text" name="m8_auxiliares" value="<%= m8.auxiliares || '' %>" class="w-full border border-slate-300 rounded-xl p-2">
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Interconsultas</label>
+            <input type="text" name="m8_interconsultas" value="<%= m8.interconsultas || '' %>" placeholder="Periodoncia, Cirugía..." class="w-full border border-slate-300 rounded-xl p-2">
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Retención Prevista</label>
+            <input type="text" name="m8_plan_retencion_previsto" value="<%= m8.plan_retencion_previsto || '' %>" placeholder="Ej: Fijo 3-3 inf + Essix" class="w-full border border-slate-300 rounded-xl p-2">
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Objetivos y Secuencia de Tratamiento</label>
+            <textarea name="diagnostico_plan" rows="2" placeholder="Alineación, nivelación, cierre de espacios, asentamiento..." class="w-full border border-slate-300 rounded-xl p-2.5"><%= historia.diagnostico_plan || '' %></textarea>
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">☁️ Carpeta Google Drive / Escaneo 3D / STL (Opcional)</label>
+            <input type="url" name="enlace_drive_externo" value="<%= historia.enlace_drive_externo || '' %>" placeholder="https://drive.google.com/..." class="w-full border border-slate-300 rounded-xl p-2.5">
+            <% if (historia.enlace_drive_externo) { %><a href="<%= historia.enlace_drive_externo %>" target="_blank" class="inline-block mt-1 text-[11px] font-bold text-sky-700 hover:underline">Abrir carpeta externa ↗</a><% } %>
+        </div>
+    </div>
+</section>
+
+<!-- MÓDULO 9: HOJA DE CEMENTADO (BONDING) -->
+<section class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-4 text-xs">
+    <h2 class="text-sm font-extrabold text-slate-900 border-b border-slate-100 pb-2.5">9. Hoja de Cementado (Bonding)</h2>
+    <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+        <div><label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Cementado Superior</label><input type="date" name="m9_fecha_sup" value="<%= m9.fecha_sup || '' %>" class="w-full border border-slate-300 rounded-xl p-2"></div>
+        <div><label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Cementado Inferior</label><input type="date" name="m9_fecha_inf" value="<%= m9.fecha_inf || '' %>" class="w-full border border-slate-300 rounded-xl p-2"></div>
+        <div><label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Adhesivo / Resina</label><input type="text" name="m9_adhesivo_resina" value="<%= m9.adhesivo_resina || '' %>" placeholder="Ej: Transbond XT" class="w-full border border-slate-300 rounded-xl p-2"></div>
+        <div><label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Altura de Brackets</label><input type="text" name="m9_altura_brackets" value="<%= m9.altura_brackets || 'Estándar FACE / MBT' %>" class="w-full border border-slate-300 rounded-xl p-2"></div>
+        <div><label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Tubos / Bandas</label><input type="text" name="m9_tubos_bandas" value="<%= m9.tubos_bandas || '' %>" placeholder="Ej: Tubos directos 6s y 7s" class="w-full border border-slate-300 rounded-xl p-2"></div>
+    </div>
+</section>

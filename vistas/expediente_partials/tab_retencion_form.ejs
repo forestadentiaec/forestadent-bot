@@ -1,0 +1,35 @@
+<!-- MÓDULO 10: FINALIZACIÓN, ALTA Y CONTROLES DE RETENCIÓN -->
+<section class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-4 text-xs">
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+        <h2 class="text-sm font-extrabold text-slate-900">10. Finalización, Alta y Controles de Retención</h2>
+        <a href="/mi-clinica/paciente/<%= paciente._id %>/documentos" class="text-[11px] font-extrabold text-sky-700 hover:underline">✍️ Firmar Acta de Alta y Entrega de Retenedores →</a>
+    </div>
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Rx Final / Paralelismo</label>
+            <select name="m10_rx_final_paralelismo" class="w-full border border-slate-300 rounded-xl p-2 bg-white font-semibold">
+                <% ['Pendiente', 'Satisfactorio', 'Observaciones menores'].forEach(op => { %><option value="<%= op %>" <%= m10.rx_final_paralelismo === op ? 'selected' : '' %>><%= op %></option><% }) %>
+            </select>
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Entrega de Retenedores</label>
+            <input type="date" name="m10_fecha_entrega_retenedores" value="<%= m10.fecha_entrega_retenedores || '' %>" class="w-full border border-slate-300 rounded-xl p-2">
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Retenedor Superior</label>
+            <input type="text" name="m10_retenedor_sup" value="<%= m10.retenedor_sup || '' %>" placeholder="Ej: Essix + Fijo 12-22" class="w-full border border-slate-300 rounded-xl p-2">
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Retenedor Inferior</label>
+            <input type="text" name="m10_retenedor_inf" value="<%= m10.retenedor_inf || '' %>" placeholder="Ej: Fijo 33-43 + Essix" class="w-full border border-slate-300 rounded-xl p-2">
+        </div>
+        <div><label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Control 1 Mes</label><input type="date" name="m10_control_1m" value="<%= m10.control_1m || '' %>" class="w-full border border-slate-300 rounded-xl p-2"></div>
+        <div><label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Control 3 Meses</label><input type="date" name="m10_control_3m" value="<%= m10.control_3m || '' %>" class="w-full border border-slate-300 rounded-xl p-2"></div>
+        <div><label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Control 6 Meses</label><input type="date" name="m10_control_6m" value="<%= m10.control_6m || '' %>" class="w-full border border-slate-300 rounded-xl p-2"></div>
+        <div><label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Control 12 Meses</label><input type="date" name="m10_control_12m" value="<%= m10.control_12m || '' %>" class="w-full border border-slate-300 rounded-xl p-2"></div>
+    </div>
+    <div>
+        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Evaluación Final y Objetivos Cumplidos</label>
+        <textarea name="m10_objetivos_cumplidos" rows="2" placeholder="Oclusión final en Clase I canina/molar, líneas medias centradas, overjet y overbite adecuados..." class="w-full border border-slate-300 rounded-xl p-2.5"><%= m10.objetivos_cumplidos || '' %></textarea>
+    </div>
+</section>

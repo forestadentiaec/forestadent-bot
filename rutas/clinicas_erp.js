@@ -1,7 +1,6 @@
 const express = require('express');
 const router = express.Router();
 const {
-    Clinica,
     DoctorClinica,
     PacienteClinica,
     HistoriaClinica,
@@ -16,11 +15,15 @@ const {
 const { asegurarDoctorPrincipal } = require('../utilidades/agenda');
 const {
     MODELOS_CHAT_ECONOMICOS,
-    obtenerEstadoCuentaNormalizado,
     calcularSaldoCreditosMemoria,
     consumirCreditoIA
 } = require('../utilidades/creditos');
+const { verificarSesionClinica } = require('../utilidades/auth_clinica');
 const { transmitirPdfClinico } = require('../utilidades/pdf_clinico');
+const {
+    transmitirPdfHistoriaCompleta,
+    transmitirPdfHistoriaBlanco
+} = require('../utilidades/pdf_historia_completa');
 
 function esc(str) {
     return String(str || '')
@@ -31,39 +34,8 @@ function esc(str) {
         .replace(/'/g, '&#39;');
 }
 
-// ==========================================
-// 1. MIDDLEWARES LIVIANOS DE SESIÓN Y ESTADO
-// ==========================================
-async function verificarSesionErp(req, res, next) {
-    try {
-        if (!req.session || !req.session.clinicaId) {
-            return res.redirect('/mi-clinica/login');
-        }
-        const clinica = await Clinica.findById(req.session.clinicaId);
-        const estado = obtenerEstadoCuentaNormalizado(clinica);
-        const esSoporte = Boolean(req.session.modoSoporteClinica);
-
-        if (!clinica || (estado === 'bloqueado' && !esSoporte)) {
-            return res.redirect('/mi-clinica/login?msg=Cuenta+no+disponible');
-        }
-
-        req.clinica = clinica;
-        req.rolClinica = req.session.clinicaRol || 'admin';
-        req.estadoCuenta = estado;
-        req.esSoloLectura = estado === 'solo_lectura';
-        req.esModoSoporte = esSoporte;
-        req.doctorActual = null;
-
-        if (req.rolClinica === 'doctor') {
-            const doc = await DoctorClinica.findOne({ _id: req.session.doctorId, clinica_id: clinica._id });
-            if (!doc || !doc.activo) return res.redirect('/mi-clinica/login');
-            req.doctorActual = doc;
-        }
-        next();
-    } catch (e) {
-        console.error('❌ Error sesión ERP:', e);
-        res.redirect('/mi-clinica/login');
-    }
+function s(val, def = '') {
+    return typeof val === 'string' ? val.trim() : def;
 }
 
 function requerirActivoErp(req, res, next) {
@@ -87,9 +59,22 @@ async function contarFotosClinica(clinicaId) {
 }
 
 // ==========================================
-// 2. VISTA PRINCIPAL: EXPEDIENTE CLÍNICO DEL PACIENTE
+// 1. DESCARGAR MODELO EN BLANCO PARA ESFERO (PDF)
+//    Disponible siempre (incluso en Solo Lectura)
 // ==========================================
-router.get('/mi-clinica/paciente/:id/expediente', verificarSesionErp, async (req, res) => {
+router.get('/mi-clinica/historia-clinica-blanco.pdf', verificarSesionClinica, async (req, res) => {
+    try {
+        await transmitirPdfHistoriaBlanco(res, { clinica: req.clinica });
+    } catch (error) {
+        console.error('❌ Error generando historia en blanco PDF:', error);
+        res.status(500).send('No se pudo generar el formato en blanco.');
+    }
+});
+
+// ==========================================
+// 2. VISTA PRINCIPAL: EXPEDIENTE CLÍNICO (5 SUB-PESTAÑAS)
+// ==========================================
+router.get('/mi-clinica/paciente/:id/expediente', verificarSesionClinica, async (req, res) => {
     try {
         const clinica = req.clinica;
         const filtroPac = { _id: req.params.id, clinica_id: clinica._id };
@@ -108,7 +93,6 @@ router.get('/mi-clinica/paciente/:id/expediente', verificarSesionErp, async (req
             return res.redirect('/mi-clinica/panel?tab=pacientes');
         }
 
-        // Asegurar número de paciente correlativo si era un registro previo al Bloque 1
         if (!paciente.numero_paciente) {
             paciente.numero_paciente = await obtenerSiguienteNumeroPaciente(clinica._id);
             await paciente.save();
@@ -122,6 +106,18 @@ router.get('/mi-clinica/paciente/:id/expediente', verificarSesionErp, async (req
             }).save()).toObject();
         }
 
+        // Asegurar sub-objetos en registros creados antes de la ampliación
+        historia.motivo_antecedentes = historia.motivo_antecedentes || {};
+        historia.alertas_sistemicas = historia.alertas_sistemicas || {};
+        historia.examen_extraoral = historia.examen_extraoral || {};
+        historia.examen_funcional_atm = historia.examen_funcional_atm || {};
+        historia.examen_intraoral = historia.examen_intraoral || {};
+        historia.analisis_oclusal = historia.analisis_oclusal || {};
+        historia.estudios_cefalometria = historia.estudios_cefalometria || {};
+        historia.diagnostico_integral = historia.diagnostico_integral || {};
+        historia.cementado = historia.cementado || {};
+        historia.retencion_alta = historia.retencion_alta || {};
+
         const saldoIA = calcularSaldoCreditosMemoria(clinica);
         const doctorDefecto = req.doctorActual
             || doctores.find(d => String(d._id) === String(paciente.doctor_id))
@@ -133,6 +129,8 @@ router.get('/mi-clinica/paciente/:id/expediente', verificarSesionErp, async (req
 
         const fotoInicio = (historia.fotos || []).find(f => f.tipo === 'inicio') || null;
         const fotoFinal = (historia.fotos || []).find(f => f.tipo === 'final') || null;
+        const subtabsValidos = ['resumen', 'anamnesis', 'intraoral', 'cefalometria', 'fotos'];
+        const subtabActiva = subtabsValidos.includes(req.query.subtab) ? req.query.subtab : 'resumen';
 
         res.render('expediente_paciente', {
             clinica,
@@ -144,6 +142,7 @@ router.get('/mi-clinica/paciente/:id/expediente', verificarSesionErp, async (req
             fotosClinica,
             fotoInicio,
             fotoFinal,
+            subtabActiva,
             cloudActivo: cloudinaryEstaConfigurado(),
             esSoloLectura: req.esSoloLectura && !req.esModoSoporte,
             esAdmin: req.rolClinica === 'admin',
@@ -156,66 +155,203 @@ router.get('/mi-clinica/paciente/:id/expediente', verificarSesionErp, async (req
 });
 
 // ==========================================
-// 3. GUARDAR FICHA DEL PACIENTE + HISTORIA CLÍNICA + ODONTOGRAMA
+// 3. GUARDAR HISTORIA CLÍNICA COMPLETA (10 MÓDULOS + ODONTOGRAMA)
 // ==========================================
-router.post('/mi-clinica/paciente/:id/expediente/guardar', verificarSesionErp, requerirActivoErp, async (req, res) => {
+router.post('/mi-clinica/paciente/:id/expediente/guardar', verificarSesionClinica, requerirActivoErp, async (req, res) => {
+    const subtabRetorno = ['resumen', 'anamnesis', 'intraoral', 'cefalometria', 'fotos'].includes(req.body.subtab_actual)
+        ? req.body.subtab_actual : 'resumen';
     try {
         const clinica = req.clinica;
+        const b = req.body;
         const paciente = await PacienteClinica.findOne({ _id: req.params.id, clinica_id: clinica._id });
         if (!paciente) return res.redirect('/mi-clinica/panel?tab=pacientes');
 
-        // 1) Actualizar datos de identificación (incluye N° editable y cédula/representante)
-        const numNuevo = Number(req.body.numero_paciente || 0);
+        // 1) Actualizar filiación legal del paciente
+        const numNuevo = Number(b.numero_paciente || 0);
         if (numNuevo > 0) paciente.numero_paciente = Math.floor(numNuevo);
-        if (typeof req.body.cedula === 'string') paciente.cedula = req.body.cedula.trim();
-        if (typeof req.body.nombre_representante === 'string') paciente.nombre_representante = req.body.nombre_representante.trim();
-        if (typeof req.body.fecha_nacimiento === 'string') paciente.fecha_nacimiento = req.body.fecha_nacimiento.trim();
+        if (typeof b.cedula === 'string') paciente.cedula = b.cedula.trim();
+        if (typeof b.sexo === 'string') paciente.sexo = b.sexo.trim();
+        if (typeof b.ocupacion === 'string') paciente.ocupacion = b.ocupacion.trim();
+        if (typeof b.contacto_emergencia === 'string') paciente.contacto_emergencia = b.contacto_emergencia.trim();
+        if (typeof b.nombre_representante === 'string') paciente.nombre_representante = b.nombre_representante.trim();
+        if (typeof b.fecha_nacimiento === 'string') paciente.fecha_nacimiento = b.fecha_nacimiento.trim();
 
-        const estadoTrat = ['valoracion', 'activo', 'retencion', 'finalizado'].includes(req.body.estado_tratamiento)
-            ? req.body.estado_tratamiento : 'activo';
-
+        const estadoTrat = ['valoracion', 'activo', 'retencion', 'finalizado'].includes(b.estado_tratamiento)
+            ? b.estado_tratamiento : 'activo';
         if (estadoTrat === 'finalizado') paciente.estado = 'finalizado';
         else if (estadoTrat === 'activo' || estadoTrat === 'retencion') paciente.estado = 'en_tratamiento';
         await paciente.save();
 
-        // 2) Parsear odontograma JSON seguro
+        // 2) Odontograma seguro
         let odontograma = {};
-        if (req.body.odontograma_json) {
+        if (b.odontograma_json) {
             try {
-                const parsed = JSON.parse(req.body.odontograma_json);
+                const parsed = JSON.parse(b.odontograma_json);
                 if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) odontograma = parsed;
             } catch (e) {}
         }
 
-        // 3) Programar o cancelar ventana de cortesía de 30 días para borrado de fotos
-        const historiaPrevia = await HistoriaClinica.findOne({ clinica_id: clinica._id, paciente_id: paciente._id }).select('estado_tratamiento fecha_borrado_fotos_programado').lean();
+        // 3) Ventana de cortesía 30 días para fotos si finalizó
+        const histPrev = await HistoriaClinica.findOne({ clinica_id: clinica._id, paciente_id: paciente._id })
+            .select('fecha_borrado_fotos_programado')
+            .lean();
         let fechaAlta = null;
         let fechaBorrado = null;
         if (estadoTrat === 'finalizado') {
             fechaAlta = new Date();
-            fechaBorrado = historiaPrevia?.fecha_borrado_fotos_programado
-                ? historiaPrevia.fecha_borrado_fotos_programado
+            fechaBorrado = histPrev?.fecha_borrado_fotos_programado
+                ? histPrev.fecha_borrado_fotos_programado
                 : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
         }
+
+        const chk = (name) => b[name] === '1';
 
         await HistoriaClinica.findOneAndUpdate(
             { clinica_id: clinica._id, paciente_id: paciente._id },
             {
                 $set: {
-                    alergias: String(req.body.alergias || 'Ninguna conocida').trim(),
-                    antecedentes_medicos: String(req.body.antecedentes_medicos || '').trim(),
-                    medicacion_actual: String(req.body.medicacion_actual || '').trim(),
-                    maloclusion: String(req.body.maloclusion || 'Clase I').trim(),
-                    sistema_brackets: String(req.body.sistema_brackets || '').trim(),
-                    prescripcion_slot: String(req.body.prescripcion_slot || '.022').trim(),
-                    fecha_inicio_tratamiento: String(req.body.fecha_inicio_tratamiento || '').trim(),
-                    duracion_estimada_meses: Math.max(1, Math.min(60, Number(req.body.duracion_estimada_meses || 18))),
+                    alergias: s(b.alergias, 'Ninguna conocida'),
+                    antecedentes_medicos: s(b.antecedentes_medicos),
+                    medicacion_actual: s(b.medicacion_actual),
+                    maloclusion: s(b.maloclusion, 'Clase I'),
+                    sistema_brackets: s(b.sistema_brackets),
+                    prescripcion_slot: s(b.prescripcion_slot, '.022 FACE'),
+                    fecha_inicio_tratamiento: s(b.fecha_inicio_tratamiento),
+                    duracion_estimada_meses: Math.max(1, Math.min(60, Number(b.duracion_estimada_meses || 18))),
                     estado_tratamiento: estadoTrat,
                     fecha_alta_tratamiento: fechaAlta,
                     fecha_borrado_fotos_programado: fechaBorrado,
-                    enlace_drive_externo: String(req.body.enlace_drive_externo || '').trim(),
-                    diagnostico_plan: String(req.body.diagnostico_plan || '').trim(),
+                    enlace_drive_externo: s(b.enlace_drive_externo),
+                    diagnostico_plan: s(b.diagnostico_plan),
                     odontograma_notas: odontograma,
+
+                    motivo_antecedentes: {
+                        motivo_textual: s(b.m1_motivo_textual),
+                        ortodoncia_previa: s(b.m1_ortodoncia_previa, 'No'),
+                        detalle_ortodoncia_previa: s(b.m1_detalle_ortodoncia_previa),
+                        traumatismo_dental: s(b.m1_traumatismo_dental, 'No'),
+                        detalle_traumatismo: s(b.m1_detalle_traumatismo),
+                        extracciones_previas: s(b.m1_extracciones_previas),
+                        frecuencia_cepillado: s(b.m1_frecuencia_cepillado, '3 veces/día'),
+                        ultima_profilaxis: s(b.m1_ultima_profilaxis)
+                    },
+                    alertas_sistemicas: {
+                        alergia_latex: chk('m2_alergia_latex'),
+                        alergia_niquel: chk('m2_alergia_niquel'),
+                        alergia_anestesicos: chk('m2_alergia_anestesicos'),
+                        diabetes: chk('m2_diabetes'),
+                        coagulacion: chk('m2_coagulacion'),
+                        cardiopatia: chk('m2_cardiopatia'),
+                        asma_rinitis: chk('m2_asma_rinitis'),
+                        epilepsia: chk('m2_epilepsia'),
+                        osteoporosis: chk('m2_osteoporosis'),
+                        embarazo: chk('m2_embarazo'),
+                        bifosfonatos: chk('m2_bifosfonatos'),
+                        corticoides: chk('m2_corticoides'),
+                        anticoagulantes: chk('m2_anticoagulantes'),
+                        estiron_puberal: s(b.m2_estiron_puberal, 'No aplica / Adulto')
+                    },
+                    examen_extraoral: {
+                        biotipo_facial: s(b.m3_biotipo_facial, 'Mesofacial'),
+                        simetria_facial: s(b.m3_simetria_facial, 'Simétrico'),
+                        tercio_inferior: s(b.m3_tercio_inferior, 'Normal'),
+                        sellado_labial: s(b.m3_sellado_labial, 'Competente'),
+                        perfil_facial: s(b.m3_perfil_facial, 'Recto'),
+                        angulo_nasolabial: s(b.m3_angulo_nasolabial, 'Normal (90°-110°)'),
+                        linea_e_labio_sup: s(b.m3_linea_e_labio_sup, 'Normal'),
+                        linea_e_labio_inf: s(b.m3_linea_e_labio_inf, 'Normal'),
+                        exposicion_gingival: s(b.m3_exposicion_gingival, 'Normal'),
+                        arco_sonrisa: s(b.m3_arco_sonrisa, 'Consonante'),
+                        corredores_bucales: s(b.m3_corredores_bucales, 'Normales'),
+                        linea_media_facial: s(b.m3_linea_media_facial, 'Coincidente')
+                    },
+                    examen_funcional_atm: {
+                        respiracion: s(b.m4_respiracion, 'Nasal'),
+                        deglucion: s(b.m4_deglucion, 'Normal'),
+                        habitos: s(b.m4_habitos, 'Ninguno referido'),
+                        bruxismo: s(b.m4_bruxismo, 'No'),
+                        atm_ruidos: s(b.m4_atm_ruidos, 'Sin ruidos'),
+                        atm_dolor: s(b.m4_atm_dolor, 'Sin dolor'),
+                        apertura_maxima_mm: s(b.m4_apertura_maxima_mm),
+                        patron_apertura: s(b.m4_patron_apertura, 'Recto'),
+                        discrepancia_rc_mic: s(b.m4_discrepancia_rc_mic, 'No'),
+                        detalle_rc_mic: s(b.m4_detalle_rc_mic)
+                    },
+                    examen_intraoral: {
+                        tipo_denticion: s(b.m5_tipo_denticion, 'Permanente'),
+                        higiene_oral: s(b.m5_higiene_oral, 'Buena'),
+                        biotipo_gingival: s(b.m5_biotipo_gingival, 'Grueso'),
+                        inflamacion_sangrado: s(b.m5_inflamacion_sangrado, 'Ausente'),
+                        recesiones_gingivales: s(b.m5_recesiones_gingivales, 'Ninguna'),
+                        tejidos_blandos_frenillos: s(b.m5_tejidos_blandos_frenillos, 'Sin hallazgos patológicos'),
+                        amigdalas: s(b.m5_amigdalas, 'Normales')
+                    },
+                    analisis_oclusal: {
+                        molar_der: s(b.m6_molar_der, 'Clase I'),
+                        molar_izq: s(b.m6_molar_izq, 'Clase I'),
+                        canina_der: s(b.m6_canina_der, 'Clase I'),
+                        canina_izq: s(b.m6_canina_izq, 'Clase I'),
+                        overjet_mm: s(b.m6_overjet_mm),
+                        overbite_mm: s(b.m6_overbite_mm),
+                        mordida_vertical: s(b.m6_mordida_vertical, 'Normal'),
+                        curva_spee: s(b.m6_curva_spee, 'Plana / Normal'),
+                        mordida_cruzada: s(b.m6_mordida_cruzada, 'Ausente'),
+                        linea_media_sup: s(b.m6_linea_media_sup, 'Centrada'),
+                        linea_media_inf: s(b.m6_linea_media_inf, 'Centrada'),
+                        discrepancia_sup_mm: s(b.m6_discrepancia_sup_mm),
+                        discrepancia_inf_mm: s(b.m6_discrepancia_inf_mm),
+                        bolton_anterior: s(b.m6_bolton_anterior, 'Normal'),
+                        bolton_total: s(b.m6_bolton_total, 'Normal')
+                    },
+                    estudios_cefalometria: {
+                        fecha_panoramica: s(b.m7_fecha_panoramica),
+                        estado_radicular: s(b.m7_estado_radicular, 'Normal'),
+                        crestas_oseas: s(b.m7_crestas_oseas, 'Normales'),
+                        terceros_molares: s(b.m7_terceros_molares),
+                        hallazgos_panoramica: s(b.m7_hallazgos_panoramica),
+                        sna: s(b.m7_sna),
+                        snb: s(b.m7_snb),
+                        anb: s(b.m7_anb),
+                        wits: s(b.m7_wits),
+                        fma: s(b.m7_fma),
+                        eje_facial: s(b.m7_eje_facial),
+                        u1_sn: s(b.m7_u1_sn),
+                        impa: s(b.m7_impa),
+                        interincisivo: s(b.m7_interincisivo),
+                        cvm_estadio: s(b.m7_cvm_estadio, 'No evaluado'),
+                        estudios_adjuntos: s(b.m7_estudios_adjuntos)
+                    },
+                    diagnostico_integral: {
+                        esqueletal: s(b.m8_esqueletal),
+                        dental: s(b.m8_dental),
+                        funcional: s(b.m8_funcional),
+                        periodontal_estetico: s(b.m8_periodontal_estetico),
+                        manejo_espacio: s(b.m8_manejo_espacio, 'Sin extracciones'),
+                        piezas_extraccion: s(b.m8_piezas_extraccion),
+                        tipo_anclaje: s(b.m8_tipo_anclaje, 'Moderado'),
+                        auxiliares: s(b.m8_auxiliares),
+                        interconsultas: s(b.m8_interconsultas),
+                        pronostico: s(b.m8_pronostico, 'Favorable'),
+                        plan_retencion_previsto: s(b.m8_plan_retencion_previsto)
+                    },
+                    cementado: {
+                        fecha_sup: s(b.m9_fecha_sup),
+                        fecha_inf: s(b.m9_fecha_inf),
+                        adhesivo_resina: s(b.m9_adhesivo_resina),
+                        altura_brackets: s(b.m9_altura_brackets, 'Estándar FACE / MBT'),
+                        tubos_bandas: s(b.m9_tubos_bandas)
+                    },
+                    retencion_alta: {
+                        rx_final_paralelismo: s(b.m10_rx_final_paralelismo, 'Pendiente'),
+                        objetivos_cumplidos: s(b.m10_objetivos_cumplidos),
+                        retenedor_sup: s(b.m10_retenedor_sup),
+                        retenedor_inf: s(b.m10_retenedor_inf),
+                        fecha_entrega_retenedores: s(b.m10_fecha_entrega_retenedores),
+                        control_1m: s(b.m10_control_1m),
+                        control_3m: s(b.m10_control_3m),
+                        control_6m: s(b.m10_control_6m),
+                        control_12m: s(b.m10_control_12m)
+                    },
                     fecha_actualizacion: new Date()
                 }
             },
@@ -225,31 +361,60 @@ router.post('/mi-clinica/paciente/:id/expediente/guardar', verificarSesionErp, r
         req.session.alertaErp = {
             tipo: 'ok',
             texto: estadoTrat === 'finalizado'
-                ? '✅ Expediente guardado. Tratamiento marcado como FINALIZADO: las 2 fotos se conservarán 30 días para descarga y luego se limpiarán automáticamente.'
-                : '✅ Historia clínica y odontograma actualizados.'
+                ? '✅ Historia clínica completa guardada. Tratamiento FINALIZADO: las 2 fotos se conservarán 30 días para descarga.'
+                : '✅ Historia clínica de ortodoncia actualizada correctamente.'
         };
-        res.redirect(`/mi-clinica/paciente/${paciente._id}/expediente`);
+        res.redirect(`/mi-clinica/paciente/${paciente._id}/expediente?subtab=${subtabRetorno}`);
     } catch (error) {
         console.error('❌ Error guardando expediente:', error);
         req.session.alertaErp = { tipo: 'error', texto: 'No se pudo guardar la historia clínica.' };
-        res.redirect(`/mi-clinica/paciente/${req.params.id}/expediente`);
+        res.redirect(`/mi-clinica/paciente/${req.params.id}/expediente?subtab=${subtabRetorno}`);
     }
 });
 
 // ==========================================
-// 4. EVOLUCIÓN CLÍNICA + COPILOTO IA (GEMINI 2.5 FLASH-LITE)
+// 4. DESCARGAR PDF DE HISTORIA CLÍNICA COMPLETA DEL PACIENTE
 // ==========================================
-router.post('/mi-clinica/paciente/:id/evolucion', verificarSesionErp, requerirActivoErp, async (req, res) => {
+router.get('/mi-clinica/paciente/:id/pdf/historia-completa', verificarSesionClinica, async (req, res) => {
     try {
-        const procedimiento = String(req.body.procedimiento || '').trim();
+        const [paciente, historia, doctores] = await Promise.all([
+            PacienteClinica.findOne({ _id: req.params.id, clinica_id: req.clinica._id }).lean(),
+            HistoriaClinica.findOne({ clinica_id: req.clinica._id, paciente_id: req.params.id }).lean(),
+            asegurarDoctorPrincipal(req.clinica)
+        ]);
+        if (!paciente) return res.status(404).send('Paciente no encontrado.');
+
+        const doctor = req.doctorActual
+            || doctores.find(d => String(d._id) === String(paciente.doctor_id))
+            || doctores.find(d => d.es_principal)
+            || doctores[0];
+
+        await transmitirPdfHistoriaCompleta(res, {
+            clinica: req.clinica,
+            doctor,
+            paciente,
+            historia: historia || {}
+        });
+    } catch (error) {
+        console.error('❌ Error generando PDF de historia completa:', error);
+        res.status(500).send('No se pudo generar el PDF de la historia clínica.');
+    }
+});
+
+// ==========================================
+// 5. EVOLUCIÓN CLÍNICA AMPLIADA + COPILOTO IA
+// ==========================================
+router.post('/mi-clinica/paciente/:id/evolucion', verificarSesionClinica, requerirActivoErp, async (req, res) => {
+    try {
+        const procedimiento = s(req.body.procedimiento);
         if (!procedimiento) {
             req.session.alertaErp = { tipo: 'error', texto: 'Escribe el procedimiento realizado en el control.' };
-            return res.redirect(`/mi-clinica/paciente/${req.params.id}/expediente`);
+            return res.redirect(`/mi-clinica/paciente/${req.params.id}/expediente?subtab=resumen`);
         }
 
         const doctorNombre = req.doctorActual
             ? req.doctorActual.nombre
-            : (String(req.body.doctor_nombre || req.clinica.responsable || req.clinica.nombre).trim());
+            : s(req.body.doctor_nombre, req.clinica.responsable || req.clinica.nombre);
 
         await HistoriaClinica.findOneAndUpdate(
             { clinica_id: req.clinica._id, paciente_id: req.params.id },
@@ -259,11 +424,15 @@ router.post('/mi-clinica/paciente/:id/evolucion', verificarSesionErp, requerirAc
                         $each: [{
                             fecha: new Date(),
                             doctor_nombre: doctorNombre,
-                            arco_superior: String(req.body.arco_superior || '').trim(),
-                            arco_inferior: String(req.body.arco_inferior || '').trim(),
+                            arco_superior: s(req.body.arco_superior),
+                            arco_inferior: s(req.body.arco_inferior),
+                            mecanica_aplicada: s(req.body.mecanica_aplicada),
+                            higiene: s(req.body.higiene, 'Buena'),
+                            cooperacion: s(req.body.cooperacion, 'Buena'),
+                            brackets_despegados: s(req.body.brackets_despegados),
                             procedimiento,
-                            indicaciones_paciente: String(req.body.indicaciones_paciente || '').trim(),
-                            proxima_cita_sugerida: String(req.body.proxima_cita_sugerida || '').trim()
+                            indicaciones_paciente: s(req.body.indicaciones_paciente),
+                            proxima_cita_sugerida: s(req.body.proxima_cita_sugerida)
                         }],
                         $position: 0
                     }
@@ -279,18 +448,19 @@ router.post('/mi-clinica/paciente/:id/evolucion', verificarSesionErp, requerirAc
         );
 
         req.session.alertaErp = { tipo: 'ok', texto: '✅ Evolución clínica agregada al expediente.' };
-        res.redirect(`/mi-clinica/paciente/${req.params.id}/expediente`);
+        res.redirect(`/mi-clinica/paciente/${req.params.id}/expediente?subtab=resumen`);
     } catch (error) {
         console.error('❌ Error guardando evolución:', error);
-        res.redirect(`/mi-clinica/paciente/${req.params.id}/expediente`);
+        res.redirect(`/mi-clinica/paciente/${req.params.id}/expediente?subtab=resumen`);
     }
 });
 
-router.post('/mi-clinica/paciente/:id/evolucion-ia', verificarSesionErp, requerirActivoErp, async (req, res) => {
+router.post('/mi-clinica/paciente/:id/evolucion-ia', verificarSesionClinica, requerirActivoErp, async (req, res) => {
     try {
-        const apuntes = String(req.body.apuntes || '').trim();
-        const arcoSup = String(req.body.arco_superior || '').trim();
-        const arcoInf = String(req.body.arco_inferior || '').trim();
+        const apuntes = s(req.body.apuntes);
+        const arcoSup = s(req.body.arco_superior);
+        const arcoInf = s(req.body.arco_inferior);
+        const mecanica = s(req.body.mecanica_aplicada);
         if (apuntes.length < 3) {
             return res.status(400).json({ ok: false, error: 'Escribe unas palabras clave del control (ej: cambio arco 016 NiTi, cadena 13-23).' });
         }
@@ -302,7 +472,7 @@ router.post('/mi-clinica/paciente/:id/evolucion-ia', verificarSesionErp, requeri
 
         const prompt = `Eres un asistente clínico experto en ortodoncia. Convierte estos apuntes rápidos del doctor en una evolución clínica formal breve y en indicaciones claras para el paciente.
 Apuntes: "${apuntes}"
-Arco superior: "${arcoSup || 'N/A'}" | Arco inferior: "${arcoInf || 'N/A'}"
+Arco superior: "${arcoSup || 'N/A'}" | Arco inferior: "${arcoInf || 'N/A'}" | Mecánica: "${mecanica || 'N/A'}"
 Responde ÚNICAMENTE con un JSON válido sin texto extra ni markdown, con estas dos llaves exactas:
 {"procedimiento": "texto clínico profesional de 2-3 líneas en español", "indicaciones_paciente": "recomendaciones claras de cuidado en casa de 1-2 líneas"}`;
 
@@ -338,9 +508,9 @@ Responde ÚNICAMENTE con un JSON válido sin texto extra ni markdown, con estas 
 });
 
 // ==========================================
-// 5. SUBIR Y ELIMINAR 2 FOTOS CLÍNICAS (COMPRIMIDAS EN NAVEGADOR)
+// 6. SUBIR Y ELIMINAR 2 FOTOS CLÍNICAS
 // ==========================================
-router.post('/mi-clinica/paciente/:id/foto', verificarSesionErp, requerirActivoErp, manejarSubidaImagen('foto_archivo'), async (req, res) => {
+router.post('/mi-clinica/paciente/:id/foto', verificarSesionClinica, requerirActivoErp, manejarSubidaImagen('foto_archivo'), async (req, res) => {
     try {
         const tipo = req.body.tipo === 'final' ? 'final' : 'inicio';
         if (req.errorSubida || !req.file?.buffer) {
@@ -380,7 +550,7 @@ router.post('/mi-clinica/paciente/:id/foto', verificarSesionErp, requerirActivoE
                 tipo,
                 url: subida.url,
                 public_id: subida.public_id,
-                etiqueta: String(req.body.etiqueta || (tipo === 'inicio' ? 'Foto de llegada' : 'Foto final')).trim(),
+                etiqueta: s(req.body.etiqueta, tipo === 'inicio' ? 'Foto de llegada' : 'Foto final'),
                 visible_paciente: req.body.visible_paciente !== '0',
                 fecha: new Date()
             };
@@ -389,7 +559,7 @@ router.post('/mi-clinica/paciente/:id/foto', verificarSesionErp, requerirActivoE
                 tipo,
                 url: subida.url,
                 public_id: subida.public_id,
-                etiqueta: String(req.body.etiqueta || (tipo === 'inicio' ? 'Foto de llegada' : 'Foto final')).trim(),
+                etiqueta: s(req.body.etiqueta, tipo === 'inicio' ? 'Foto de llegada' : 'Foto final'),
                 visible_paciente: req.body.visible_paciente !== '0',
                 fecha: new Date()
             });
@@ -404,7 +574,7 @@ router.post('/mi-clinica/paciente/:id/foto', verificarSesionErp, requerirActivoE
     }
 });
 
-router.post('/mi-clinica/paciente/:id/foto/:tipo/eliminar', verificarSesionErp, requerirActivoErp, async (req, res) => {
+router.post('/mi-clinica/paciente/:id/foto/:tipo/eliminar', verificarSesionClinica, requerirActivoErp, async (req, res) => {
     try {
         const tipo = req.params.tipo === 'final' ? 'final' : 'inicio';
         const historia = await HistoriaClinica.findOne({ clinica_id: req.clinica._id, paciente_id: req.params.id });
@@ -417,16 +587,16 @@ router.post('/mi-clinica/paciente/:id/foto/:tipo/eliminar', verificarSesionErp, 
             await historia.save();
         }
         req.session.alertaErp = { tipo: 'ok', texto: '✅ Fotografía eliminada y espacio liberado.' };
-        res.redirect(`/mi-clinica/paciente/${req.params.id}/expediente`);
+        res.redirect(`/mi-clinica/paciente/${req.params.id}/expediente?subtab=fotos`);
     } catch (e) {
-        res.redirect(`/mi-clinica/paciente/${req.params.id}/expediente`);
+        res.redirect(`/mi-clinica/paciente/${req.params.id}/expediente?subtab=fotos`);
     }
 });
 
 // ==========================================
-// 6. GENERAR PDFs FIRMADOS EN 1 CLIC (DISPONIBLE INCLUSO EN SOLO LECTURA)
+// 7. GENERAR PDFs RÁPIDOS FIRMADOS (RECETA, CERTIFICADO, ORDEN)
 // ==========================================
-router.post('/mi-clinica/paciente/:id/pdf/:tipo', verificarSesionErp, async (req, res) => {
+router.post('/mi-clinica/paciente/:id/pdf/:tipo', verificarSesionClinica, async (req, res) => {
     try {
         const tiposValidos = ['receta', 'certificado', 'orden_estudios'];
         const tipo = tiposValidos.includes(req.params.tipo) ? req.params.tipo : 'receta';
@@ -451,12 +621,12 @@ router.post('/mi-clinica/paciente/:id/pdf/:tipo', verificarSesionErp, async (req
             doctor: docSeleccionado,
             paciente,
             datos: {
-                contenido: String(req.body.contenido || '').trim(),
-                indicaciones: String(req.body.indicaciones || '').trim(),
-                motivo: String(req.body.motivo || '').trim(),
-                horario_atencion: String(req.body.horario_atencion || '').trim(),
-                reposo: String(req.body.reposo || '').trim(),
-                estudios: estudios.map(s => String(s || '').trim()).filter(Boolean)
+                contenido: s(req.body.contenido),
+                indicaciones: s(req.body.indicaciones),
+                motivo: s(req.body.motivo),
+                horario_atencion: s(req.body.horario_atencion),
+                reposo: s(req.body.reposo),
+                estudios: estudios.map(x => s(x)).filter(Boolean)
             }
         });
     } catch (error) {
@@ -466,9 +636,9 @@ router.post('/mi-clinica/paciente/:id/pdf/:tipo', verificarSesionErp, async (req
 });
 
 // ==========================================
-// 7. FIRMA Y SELLO PRECARGADOS DEL DOCTOR (/mi-clinica/mi-firma)
+// 8. FIRMA Y SELLO PRECARGADOS DEL DOCTOR (/mi-clinica/mi-firma)
 // ==========================================
-router.get('/mi-clinica/mi-firma', verificarSesionErp, async (req, res) => {
+router.get('/mi-clinica/mi-firma', verificarSesionClinica, async (req, res) => {
     try {
         const c = req.clinica;
         const esAdmin = req.rolClinica === 'admin';
@@ -504,7 +674,7 @@ router.get('/mi-clinica/mi-firma', verificarSesionErp, async (req, res) => {
                     <div>
                         <span class="inline-block text-[10px] font-extrabold uppercase tracking-widest text-[#C5A059] bg-[#0B1120] px-3 py-1 rounded-full mb-2">Documentos Firmados en 1 Clic</span>
                         <h1 class="text-2xl font-extrabold text-slate-900">✍️ Firma y Sello del Doctor</h1>
-                        <p class="text-xs text-slate-500 mt-0.5">Aparecerá automáticamente en recetas, certificados, órdenes de estudios y cotizaciones PDF.</p>
+                        <p class="text-xs text-slate-500 mt-0.5">Aparecerá automáticamente en historias clínicas, recetas, certificados, órdenes y cotizaciones PDF.</p>
                     </div>
                     <a href="/mi-clinica/panel?tab=pacientes" class="bg-[#0B1120] hover:bg-slate-800 text-white text-xs font-bold px-4 py-2.5 rounded-xl">← Volver al Panel</a>
                 </div>
@@ -547,7 +717,6 @@ router.get('/mi-clinica/mi-firma', verificarSesionErp, async (req, res) => {
                     <div class="pt-2 border-t border-slate-100">
                         <label class="block text-xs font-extrabold text-slate-800 uppercase mb-1.5">Opción B — O sube una foto/PNG de tu firma y sello</label>
                         <input type="file" id="archivoFirma" accept="image/*" class="w-full border border-slate-300 rounded-xl p-2 text-xs bg-slate-50">
-                        <p class="text-[11px] text-slate-400 mt-1">Se optimiza automáticamente en tu dispositivo a menos de 40 KB en formato PNG.</p>
                     </div>
 
                     <div class="flex justify-end gap-3 pt-2">
@@ -559,11 +728,8 @@ router.get('/mi-clinica/mi-firma', verificarSesionErp, async (req, res) => {
             <script>
                 const canvas = document.getElementById('padFirma');
                 const ctx = canvas.getContext('2d');
-                ctx.lineWidth = 2.4;
-                ctx.lineCap = 'round';
-                ctx.strokeStyle = '#0B1120';
-                let dibujando = false;
-                let hayTrazo = false;
+                ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.strokeStyle = '#0B1120';
+                let dibujando = false, hayTrazo = false;
 
                 function pos(e) {
                     const r = canvas.getBoundingClientRect();
@@ -583,8 +749,7 @@ router.get('/mi-clinica/mi-firma', verificarSesionErp, async (req, res) => {
                     return new Promise((resolve, reject) => {
                         const img = new Image();
                         img.onload = () => {
-                            const maxW = 500, maxH = 180;
-                            const ratio = Math.min(maxW / img.width, maxH / img.height, 1);
+                            const ratio = Math.min(500 / img.width, 180 / img.height, 1);
                             const c = document.createElement('canvas');
                             c.width = Math.round(img.width * ratio);
                             c.height = Math.round(img.height * ratio);
@@ -636,7 +801,7 @@ router.get('/mi-clinica/mi-firma', verificarSesionErp, async (req, res) => {
     }
 });
 
-router.post('/mi-clinica/mi-firma/guardar', verificarSesionErp, requerirActivoErp, manejarSubidaImagen('firma_archivo'), async (req, res) => {
+router.post('/mi-clinica/mi-firma/guardar', verificarSesionClinica, requerirActivoErp, manejarSubidaImagen('firma_archivo'), async (req, res) => {
     try {
         const targetId = req.rolClinica === 'doctor' ? req.doctorActual._id : req.body.doctor_id;
         const doc = await DoctorClinica.findOne({ _id: targetId, clinica_id: req.clinica._id });
@@ -652,7 +817,6 @@ router.post('/mi-clinica/mi-firma/guardar', verificarSesionErp, requerirActivoEr
                 doc.firma_url = subido.url;
                 doc.firma_public_id = subido.public_id;
             } else {
-                // Respaldo liviano si Cloudinary aún no está activo (tope 75 KB)
                 if (req.file.buffer.length > 75 * 1024) {
                     return res.status(400).json({ ok: false, error: 'La imagen es muy pesada. Traza tu firma en el recuadro o activa CLOUDINARY_URL.' });
                 }
@@ -670,7 +834,7 @@ router.post('/mi-clinica/mi-firma/guardar', verificarSesionErp, requerirActivoEr
     }
 });
 
-router.post('/mi-clinica/mi-firma/eliminar', verificarSesionErp, requerirActivoErp, async (req, res) => {
+router.post('/mi-clinica/mi-firma/eliminar', verificarSesionClinica, requerirActivoErp, async (req, res) => {
     try {
         const targetId = req.rolClinica === 'doctor' ? req.doctorActual._id : req.body.doctor_id;
         const doc = await DoctorClinica.findOne({ _id: targetId, clinica_id: req.clinica._id });
@@ -690,7 +854,7 @@ router.post('/mi-clinica/mi-firma/eliminar', verificarSesionErp, requerirActivoE
 });
 
 // ==========================================
-// 8. LIMPIEZA AUTOMÁTICA DE FOTOS TRAS 30 DÍAS DE ALTA
+// 9. LIMPIEZA AUTOMÁTICA DE FOTOS TRAS 30 DÍAS DE ALTA
 // ==========================================
 async function limpiarFotosVencidas() {
     try {

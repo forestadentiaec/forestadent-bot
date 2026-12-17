@@ -11,17 +11,39 @@
         .diente-btn { transition: all .12s; }
     </style>
 </head>
-<body class="min-h-screen text-slate-900 pb-14">
+<body class="min-h-screen text-slate-900 pb-16">
 
 <%
-const hayAlertaMedica = (historia.alergias && !/^ninguna/i.test(historia.alergias.trim())) || (historia.medicacion_actual && historia.medicacion_actual.trim().length > 0);
+const m1 = historia.motivo_antecedentes || {};
+const m2 = historia.alertas_sistemicas || {};
+const m3 = historia.examen_extraoral || {};
+const m4 = historia.examen_funcional_atm || {};
+const m5 = historia.examen_intraoral || {};
+const m6 = historia.analisis_oclusal || {};
+const m7 = historia.estudios_cefalometria || {};
+const m8 = historia.diagnostico_integral || {};
+const m9 = historia.cementado || {};
+const m10 = historia.retencion_alta || {};
+
+const listaAlertasRojas = [];
+const mapaRojas = [
+    ['alergia_latex', 'Alergia Látex'], ['alergia_niquel', 'Alergia Níquel'],
+    ['alergia_anestesicos', 'Alergia Anestésicos'], ['diabetes', 'Diabetes'],
+    ['coagulacion', 'Coagulación'], ['cardiopatia', 'Cardiopatía'],
+    ['asma_rinitis', 'Asma/Rinitis'], ['epilepsia', 'Epilepsia'],
+    ['osteoporosis', 'Osteoporosis'], ['embarazo', 'Embarazo'],
+    ['bifosfonatos', 'Bifosfonatos'], ['corticoides', 'Corticoides'],
+    ['anticoagulantes', 'Anticoagulantes']
+];
+mapaRojas.forEach(([k, lbl]) => { if (m2[k]) listaAlertasRojas.push(lbl); });
+
+const hayAlertaMedica = listaAlertasRojas.length > 0
+    || (historia.alergias && !/^ninguna/i.test(String(historia.alergias).trim()))
+    || (historia.medicacion_actual && String(historia.medicacion_actual).trim().length > 0);
+
 const diasRestantesBorrado = historia.fecha_borrado_fotos_programado
     ? Math.max(0, Math.ceil((new Date(historia.fecha_borrado_fotos_programado).getTime() - Date.now()) / (1000 * 60 * 60 * 24)))
     : null;
-const superioresDer = [18,17,16,15,14,13,12,11];
-const superioresIzq = [21,22,23,24,25,26,27,28];
-const inferioresDer = [48,47,46,45,44,43,42,41];
-const inferioresIzq = [31,32,33,34,35,36,37,38];
 %>
 
 <!-- Barra Superior -->
@@ -37,21 +59,31 @@ const inferioresIzq = [31,32,33,34,35,36,37,38];
                 <p class="text-[11px] text-slate-300 font-mono"><%= paciente.telefono %><%= paciente.cedula ? ' · CI: ' + paciente.cedula : '' %> · <%= clinica.nombre %></p>
             </div>
         </div>
-        <div class="flex flex-wrap items-center gap-2 text-xs">
-            <a href="/mi-clinica/paciente/<%= paciente._id %>/documentos" class="bg-[#C5A059] hover:bg-amber-500 text-[#0B1120] font-extrabold px-3 py-2 rounded-xl transition">📑 Cotizaciones y Legal</a>
-            <a href="/mi-clinica/mi-firma" class="bg-white/10 hover:bg-white/20 text-slate-200 font-bold px-3 py-2 rounded-xl transition">✍️ Firma y Sello</a>
-            <span class="hidden sm:inline-block bg-white/5 border border-white/10 px-3 py-1.5 rounded-xl text-[11px]">
-                ⚡ IA: <strong><%= saldoIA.disponibles %></strong>/<%= saldoIA.limite %> · 📸 Fotos red: <strong><%= fotosClinica %></strong>/<%= saldoIA.limite_fotos %>
-            </span>
+        <div class="flex flex-wrap items-center gap-1.5 text-xs">
+            <a href="/mi-clinica/paciente/<%= paciente._id %>/pdf/historia-completa" target="_blank" class="bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold px-3 py-2 rounded-xl transition">📄 Historia PDF</a>
+            <a href="/mi-clinica/historia-clinica-blanco.pdf" target="_blank" class="bg-white/15 hover:bg-white/25 text-white font-bold px-3 py-2 rounded-xl transition" title="Imprimir formato en blanco para llenar con esfero">🖨️ En Blanco</a>
+            <a href="/mi-clinica/paciente/<%= paciente._id %>/documentos" class="bg-[#C5A059] hover:bg-amber-500 text-[#0B1120] font-extrabold px-3 py-2 rounded-xl transition">📑 Cotizar / Legal</a>
+            <a href="/mi-clinica/mi-firma" class="bg-white/10 hover:bg-white/20 text-slate-200 font-bold px-3 py-2 rounded-xl transition">✍️ Firma</a>
+        </div>
+    </div>
+
+    <!-- Navegación por 5 Sub-Pestañas -->
+    <div class="bg-slate-900/95 border-t border-white/10">
+        <div class="max-w-7xl mx-auto px-4 flex overflow-x-auto gap-1.5 py-2 text-xs">
+            <button type="button" data-tab-btn="resumen" onclick="activarSubtab('resumen')" class="tab-btn px-3.5 py-2 rounded-xl font-bold whitespace-nowrap transition">1. Resumen & Evoluciones</button>
+            <button type="button" data-tab-btn="anamnesis" onclick="activarSubtab('anamnesis')" class="tab-btn px-3.5 py-2 rounded-xl font-bold whitespace-nowrap transition">2. Filiación, Alergias & Facial/ATM</button>
+            <button type="button" data-tab-btn="intraoral" onclick="activarSubtab('intraoral')" class="tab-btn px-3.5 py-2 rounded-xl font-bold whitespace-nowrap transition">3. Intraoral, Oclusión & Odontograma</button>
+            <button type="button" data-tab-btn="cefalometria" onclick="activarSubtab('cefalometria')" class="tab-btn px-3.5 py-2 rounded-xl font-bold whitespace-nowrap transition">4. Cefalometría, Plan & Cementado</button>
+            <button type="button" data-tab-btn="fotos" onclick="activarSubtab('fotos')" class="tab-btn px-3.5 py-2 rounded-xl font-bold whitespace-nowrap transition">5. Fotos, PDFs & Retención</button>
         </div>
     </div>
 </header>
 
-<main class="max-w-7xl mx-auto px-4 pt-6 space-y-6">
+<main class="max-w-7xl mx-auto px-4 pt-5 space-y-5">
 
     <% if (esSoloLectura) { %>
     <div class="bg-amber-50 border-2 border-amber-400 text-amber-950 rounded-2xl p-4 text-xs font-bold">
-        🟡 Modo Solo Lectura: puedes consultar este expediente y emitir PDFs, pero los cambios y nuevas fotos están pausados hasta reactivar compras con Forestadent.
+        🟡 Modo Solo Lectura: puedes consultar este expediente y emitir todos los PDFs, pero las ediciones están pausadas hasta reactivar compras con Forestadent.
     </div>
     <% } %>
 
@@ -61,348 +93,104 @@ const inferioresIzq = [31,32,33,34,35,36,37,38];
     </div>
     <% } %>
 
+    <!-- SEMÁFORO MÉDICO SIEMPRE VISIBLE -->
     <% if (hayAlertaMedica) { %>
     <div class="bg-red-600 text-white rounded-2xl p-4 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <div class="text-xs">
-            <span class="font-extrabold uppercase tracking-wider text-red-100">🚨 Alerta Médica Importante</span>
-            <p class="font-bold text-sm mt-0.5">
+        <div class="text-xs space-y-0.5">
+            <span class="font-extrabold uppercase tracking-wider text-red-100">🚨 Alerta Médica Importante (Semáforo Clínico)</span>
+            <p class="font-bold text-sm">
+                <% if (listaAlertasRojas.length) { %><%= listaAlertasRojas.join(' · ') %> · <% } %>
                 Alergias: <%= historia.alergias || 'Ninguna' %>
                 <% if (historia.medicacion_actual) { %> · Medicación: <%= historia.medicacion_actual %><% } %>
             </p>
         </div>
+        <button type="button" onclick="activarSubtab('anamnesis')" class="bg-white/20 hover:bg-white/30 text-white text-[11px] font-extrabold px-3 py-1.5 rounded-xl whitespace-nowrap">Ver Anamnesis →</button>
     </div>
     <% } %>
 
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-
-        <!-- COLUMNA IZQUIERDA (7 cols): FICHA CLÍNICA + ODONTOGRAMA + EVOLUCIONES -->
-        <div class="lg:col-span-7 space-y-6">
-
-            <!-- 1. FICHA MÉDICA Y ORTODÓNTICA -->
-            <form action="/mi-clinica/paciente/<%= paciente._id %>/expediente/guardar" method="POST" id="formExpediente" class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-4">
-                <input type="hidden" name="odontograma_json" id="inputOdontogramaJson" value="">
-                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-                    <h2 class="text-sm font-extrabold text-slate-900">📋 Historia Clínica de Ortodoncia</h2>
-                    <button type="submit" <%= esSoloLectura ? 'disabled' : '' %> class="bg-[#0B1120] hover:bg-slate-800 disabled:opacity-40 text-[#C5A059] text-xs font-extrabold px-4 py-2 rounded-xl transition">💾 Guardar Ficha</button>
-                </div>
-
-                <!-- Identificación para Portal Paciente -->
-                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                    <div>
-                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">N.º Paciente *</label>
-                        <input type="number" name="numero_paciente" min="1" value="<%= paciente.numero_paciente %>" class="w-full border border-slate-300 rounded-xl p-2 font-mono font-extrabold">
-                    </div>
-                    <div>
-                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Cédula / Pasaporte</label>
-                        <input type="text" name="cedula" value="<%= paciente.cedula || '' %>" placeholder="Para Portal PDF" class="w-full border border-slate-300 rounded-xl p-2 font-mono">
-                    </div>
-                    <div>
-                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Nacimiento</label>
-                        <input type="date" name="fecha_nacimiento" value="<%= paciente.fecha_nacimiento || '' %>" class="w-full border border-slate-300 rounded-xl p-2">
-                    </div>
-                    <div>
-                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Representante (si menor)</label>
-                        <input type="text" name="nombre_representante" value="<%= paciente.nombre_representante || '' %>" placeholder="Padre / Madre" class="w-full border border-slate-300 rounded-xl p-2">
-                    </div>
-                </div>
-
-                <!-- Alertas Médicas -->
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs bg-red-50/60 p-3.5 rounded-xl border border-red-100">
-                    <div>
-                        <label class="block text-[10px] font-extrabold text-red-700 uppercase mb-1">⚠️ Alergias (látex, níquel...)</label>
-                        <input type="text" name="alergias" value="<%= historia.alergias || 'Ninguna conocida' %>" class="w-full border border-red-200 bg-white rounded-xl p-2 font-semibold">
-                    </div>
-                    <div>
-                        <label class="block text-[10px] font-bold text-slate-600 uppercase mb-1">Medicación actual</label>
-                        <input type="text" name="medicacion_actual" value="<%= historia.medicacion_actual || '' %>" placeholder="Ej: Ninguna" class="w-full border border-slate-200 bg-white rounded-xl p-2">
-                    </div>
-                    <div>
-                        <label class="block text-[10px] font-bold text-slate-600 uppercase mb-1">Antecedentes médicos</label>
-                        <input type="text" name="antecedentes_medicos" value="<%= historia.antecedentes_medicos || '' %>" placeholder="Ej: Diabetes, bruxismo..." class="w-full border border-slate-200 bg-white rounded-xl p-2">
-                    </div>
-                </div>
-
-                <!-- Ficha Técnica de Ortodoncia -->
-                <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
-                    <div>
-                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Maloclusión</label>
-                        <select name="maloclusion" class="w-full border border-slate-300 rounded-xl p-2 bg-white font-semibold">
-                            <% ['Clase I', 'Clase II Div. 1', 'Clase II Div. 2', 'Clase III', 'Mordida Abierta', 'Mordida Profunda', 'Mordida Cruzada'].forEach(m => { %>
-                                <option value="<%= m %>" <%= historia.maloclusion === m ? 'selected' : '' %>><%= m %></option>
-                            <% }) %>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Sistema Instalado</label>
-                        <input type="text" name="sistema_brackets" value="<%= historia.sistema_brackets || '' %>" placeholder="Ej: BioQuick FACE .022" class="w-full border border-slate-300 rounded-xl p-2 font-semibold">
-                    </div>
-                    <div>
-                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Prescripción / Slot</label>
-                        <select name="prescripcion_slot" class="w-full border border-slate-300 rounded-xl p-2 bg-white font-semibold">
-                            <% ['.022 MBT', '.022 Roth', '.022 FACE', '.018 Roth', 'Alineadores'].forEach(s => { %>
-                                <option value="<%= s %>" <%= historia.prescripcion_slot === s ? 'selected' : '' %>><%= s %></option>
-                            <% }) %>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Inicio Tratamiento</label>
-                        <input type="date" name="fecha_inicio_tratamiento" value="<%= historia.fecha_inicio_tratamiento || '' %>" class="w-full border border-slate-300 rounded-xl p-2">
-                    </div>
-                    <div>
-                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Duración Est. (Meses)</label>
-                        <input type="number" name="duracion_estimada_meses" min="1" max="60" value="<%= historia.duracion_estimada_meses || 18 %>" class="w-full border border-slate-300 rounded-xl p-2 font-bold">
-                    </div>
-                    <div>
-                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Estado Tratamiento</label>
-                        <select name="estado_tratamiento" class="w-full border border-slate-300 rounded-xl p-2 bg-white font-extrabold">
-                            <option value="valoracion" <%= historia.estado_tratamiento === 'valoracion' ? 'selected' : '' %>>🔍 Valoración</option>
-                            <option value="activo" <%= historia.estado_tratamiento === 'activo' ? 'selected' : '' %>>🦷 Activo</option>
-                            <option value="retencion" <%= historia.estado_tratamiento === 'retencion' ? 'selected' : '' %>>🛡️ Retención</option>
-                            <option value="finalizado" <%= historia.estado_tratamiento === 'finalizado' ? 'selected' : '' %>>🏁 Finalizado (Borra fotos 30d)</option>
-                        </select>
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                    <div>
-                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Diagnóstico y Plan de Tratamiento</label>
-                        <textarea name="diagnostico_plan" rows="2" placeholder="Objetivos biomecánicos, extracciones, anclaje..." class="w-full border border-slate-300 rounded-xl p-2.5"><%= historia.diagnostico_plan || '' %></textarea>
-                    </div>
-                    <div>
-                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">☁️ Carpeta Google Drive / Estudios 3D (Opcional)</label>
-                        <input type="url" name="enlace_drive_externo" value="<%= historia.enlace_drive_externo || '' %>" placeholder="https://drive.google.com/..." class="w-full border border-slate-300 rounded-xl p-2.5">
-                        <% if (historia.enlace_drive_externo) { %>
-                            <a href="<%= historia.enlace_drive_externo %>" target="_blank" class="inline-block mt-1.5 text-[11px] font-bold text-sky-700 hover:underline">Abrir carpeta de estudios externos ↗</a>
-                        <% } %>
-                    </div>
-                </div>
-
-                <!-- Odontograma Simplificado de Ortodoncia -->
-                <div class="pt-3 border-t border-slate-100">
-                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-                        <p class="text-xs font-extrabold text-slate-800">🦷 Odontograma Rápido (toca cada pieza para marcar)</p>
-                        <div class="flex flex-wrap gap-1.5 text-[10px] font-bold">
-                            <span class="px-2 py-0.5 rounded bg-slate-200 text-slate-700">Ausente</span>
-                            <span class="px-2 py-0.5 rounded bg-red-100 text-red-700">Extracción</span>
-                            <span class="px-2 py-0.5 rounded bg-purple-100 text-purple-700">Retenido</span>
-                            <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800">Despegado</span>
-                            <span class="px-2 py-0.5 rounded bg-sky-100 text-sky-800">Banda/Tubo</span>
-                        </div>
-                    </div>
-                    <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2 overflow-x-auto">
-                        <div class="flex items-center justify-center gap-1 min-w-[540px]">
-                            <% superioresDer.forEach(n => { %><button type="button" data-diente="<%= n %>" onclick="ciclarDiente(this)" class="diente-btn w-8 h-8 rounded-lg border border-slate-300 bg-white text-[11px] font-extrabold text-slate-700"><%= n %></button><% }) %>
-                            <span class="w-2"></span>
-                            <% superioresIzq.forEach(n => { %><button type="button" data-diente="<%= n %>" onclick="ciclarDiente(this)" class="diente-btn w-8 h-8 rounded-lg border border-slate-300 bg-white text-[11px] font-extrabold text-slate-700"><%= n %></button><% }) %>
-                        </div>
-                        <div class="flex items-center justify-center gap-1 min-w-[540px]">
-                            <% inferioresDer.forEach(n => { %><button type="button" data-diente="<%= n %>" onclick="ciclarDiente(this)" class="diente-btn w-8 h-8 rounded-lg border border-slate-300 bg-white text-[11px] font-extrabold text-slate-700"><%= n %></button><% }) %>
-                            <span class="w-2"></span>
-                            <% inferioresIzq.forEach(n => { %><button type="button" data-diente="<%= n %>" onclick="ciclarDiente(this)" class="diente-btn w-8 h-8 rounded-lg border border-slate-300 bg-white text-[11px] font-extrabold text-slate-700"><%= n %></button><% }) %>
-                        </div>
-                    </div>
-                </div>
-            </form>
-
-            <!-- 2. NUEVA EVOLUCIÓN + COPILOTO IA -->
-            <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-4">
-                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                    <h2 class="text-sm font-extrabold text-slate-900">📝 Registrar Control / Evolución</h2>
-                    <button type="button" id="btnCopilotoIA" onclick="mejorarNotaIA()" <%= esSoloLectura ? 'disabled' : '' %> class="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white text-[11px] font-extrabold px-3.5 py-1.5 rounded-xl transition">
-                        ✨ Redactar con IA (1 crédito)
-                    </button>
-                </div>
-
-                <form action="/mi-clinica/paciente/<%= paciente._id %>/evolucion" method="POST" class="space-y-3 text-xs">
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <input type="text" name="arco_superior" id="evArcoSup" placeholder="Arco Superior (Ej: .016 NiTi)" class="border border-slate-300 rounded-xl p-2.5">
-                        <input type="text" name="arco_inferior" id="evArcoInf" placeholder="Arco Inferior (Ej: .014 NiTi)" class="border border-slate-300 rounded-xl p-2.5">
-                        <input type="text" name="proxima_cita_sugerida" placeholder="Próximo control (Ej: En 4 semanas)" class="border border-slate-300 rounded-xl p-2.5">
-                    </div>
-                    <div>
-                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Procedimiento realizado (o escribe apuntes cortos y pulsa "Redactar con IA") *</label>
-                        <textarea name="procedimiento" id="evProcedimiento" required rows="3" placeholder="Ej: cambio arco 016 niti sup, cadena 13-23, elásticos clase II..." class="w-full border border-slate-300 rounded-xl p-2.5"></textarea>
-                    </div>
-                    <div>
-                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Indicaciones para el paciente (visible en su Portal PDF)</label>
-                        <textarea name="indicaciones_paciente" id="evIndicaciones" rows="2" placeholder="Ej: Usar elásticos 18h/día, evitar alimentos duros..." class="w-full border border-slate-300 rounded-xl p-2.5"></textarea>
-                    </div>
-                    <div class="text-right">
-                        <button type="submit" <%= esSoloLectura ? 'disabled' : '' %> class="bg-[#0B1120] hover:bg-slate-800 disabled:opacity-40 text-[#C5A059] font-extrabold text-xs uppercase px-5 py-2.5 rounded-xl transition">➕ Guardar Evolución</button>
-                    </div>
-                </form>
-
-                <!-- Historial de Evoluciones -->
-                <div class="pt-3 border-t border-slate-100 space-y-3">
-                    <h3 class="text-xs font-extrabold text-slate-500 uppercase">Historial de Controles (<%= (historia.evoluciones || []).length %>)</h3>
-                    <% if (!historia.evoluciones || historia.evoluciones.length === 0) { %>
-                        <p class="text-xs text-slate-400 py-3">Aún no hay evoluciones clínicas registradas para este paciente.</p>
-                    <% } else { %>
-                        <% historia.evoluciones.forEach(ev => { %>
-                        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1.5">
-                            <div class="flex flex-wrap justify-between gap-2 text-[11px]">
-                                <span class="font-extrabold text-slate-800"><%= new Date(ev.fecha).toLocaleDateString('es-EC', { day:'2-digit', month:'short', year:'numeric' }) %> · <%= ev.doctor_nombre || clinica.nombre %></span>
-                                <span class="font-mono text-sky-700 font-bold">
-                                    <% if (ev.arco_superior) { %>Sup: <%= ev.arco_superior %><% } %>
-                                    <% if (ev.arco_inferior) { %> · Inf: <%= ev.arco_inferior %><% } %>
-                                </span>
-                            </div>
-                            <p class="text-slate-700 leading-relaxed whitespace-pre-line"><%= ev.procedimiento %></p>
-                            <% if (ev.indicaciones_paciente) { %>
-                                <p class="text-[11px] text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg">💡 Indicaciones: <%= ev.indicaciones_paciente %></p>
-                            <% } %>
-                        </div>
-                        <% }) %>
-                    <% } %>
-                </div>
-            </div>
-        </div>
-
-        <!-- COLUMNA DERECHA (5 cols): 2 FOTOS OPTIMIZADAS + DOCUMENTOS PDF FIRMADOS -->
-        <div class="lg:col-span-5 space-y-6">
-
-            <!-- 3. SEGUIMIENTO VISUAL (2 FOTOS: LLEGADA Y FINAL) -->
-            <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-4">
-                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-                    <div>
-                        <h2 class="text-sm font-extrabold text-slate-900">📸 Antes y Después (2 Fotos)</h2>
-                        <p class="text-[11px] text-slate-500">Se comprimen en tu navegador (~110 KB) antes de subir.</p>
-                    </div>
-                    <span class="text-[10px] font-bold px-2.5 py-1 rounded-full <%= cloudActivo ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800' %>">
-                        <%= cloudActivo ? '☁️ Listo' : '⏳ Falta Cloudinary' %>
-                    </span>
-                </div>
-
-                <% if (diasRestantesBorrado !== null) { %>
-                <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] font-bold text-amber-900">
-                    ⏳ Tratamiento finalizado: limpieza automática de fotos programada en <strong><%= diasRestantesBorrado %> día(s)</strong>. El historial escrito se conserva siempre.
-                </div>
-                <% } %>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <!-- Slot 1: Llegada -->
-                    <div class="border border-slate-200 rounded-xl p-3 bg-slate-50/70 space-y-2">
-                        <p class="text-[11px] font-extrabold uppercase text-slate-700">1. Foto de Llegada</p>
-                        <% if (fotoInicio) { %>
-                            <a href="<%= fotoInicio.url %>" target="_blank"><img src="<%= fotoInicio.url %>" alt="Llegada" class="w-full h-36 object-cover rounded-lg border border-slate-200"></a>
-                            <form action="/mi-clinica/paciente/<%= paciente._id %>/foto/inicio/eliminar" method="POST" onsubmit="return confirm('¿Eliminar foto de llegada?');">
-                                <button type="submit" <%= esSoloLectura ? 'disabled' : '' %> class="w-full text-[11px] font-bold text-red-600 bg-red-50 hover:bg-red-100 py-1.5 rounded-lg">🗑 Borrar</button>
-                            </form>
-                        <% } else { %>
-                            <div class="h-36 rounded-lg border-2 border-dashed border-slate-300 flex items-center justify-center text-xs text-slate-400">Sin foto inicial</div>
-                        <% } %>
-                        <label class="block text-center cursor-pointer bg-[#0B1120] hover:bg-slate-800 text-[#C5A059] text-[11px] font-extrabold py-2 rounded-lg transition">
-                            <span id="lblSubirInicio"><%= fotoInicio ? '🔄 Reemplazar' : '📤 Subir Llegada' %></span>
-                            <input type="file" accept="image/*" class="hidden" <%= esSoloLectura ? 'disabled' : '' %> onchange="comprimirYSubirFoto(this, 'inicio')">
-                        </label>
-                    </div>
-
-                    <!-- Slot 2: Final -->
-                    <div class="border border-slate-200 rounded-xl p-3 bg-slate-50/70 space-y-2">
-                        <p class="text-[11px] font-extrabold uppercase text-slate-700">2. Foto Final / Alta</p>
-                        <% if (fotoFinal) { %>
-                            <a href="<%= fotoFinal.url %>" target="_blank"><img src="<%= fotoFinal.url %>" alt="Final" class="w-full h-36 object-cover rounded-lg border border-slate-200"></a>
-                            <form action="/mi-clinica/paciente/<%= paciente._id %>/foto/final/eliminar" method="POST" onsubmit="return confirm('¿Eliminar foto final?');">
-                                <button type="submit" <%= esSoloLectura ? 'disabled' : '' %> class="w-full text-[11px] font-bold text-red-600 bg-red-50 hover:bg-red-100 py-1.5 rounded-lg">🗑 Borrar</button>
-                            </form>
-                        <% } else { %>
-                            <div class="h-36 rounded-lg border-2 border-dashed border-slate-300 flex items-center justify-center text-xs text-slate-400">Sin foto final</div>
-                        <% } %>
-                        <label class="block text-center cursor-pointer bg-[#0B1120] hover:bg-slate-800 text-[#C5A059] text-[11px] font-extrabold py-2 rounded-lg transition">
-                            <span id="lblSubirFinal"><%= fotoFinal ? '🔄 Reemplazar' : '📤 Subir Final' %></span>
-                            <input type="file" accept="image/*" class="hidden" <%= esSoloLectura ? 'disabled' : '' %> onchange="comprimirYSubirFoto(this, 'final')">
-                        </label>
-                    </div>
-                </div>
-            </div>
-
-            <!-- 4. DOCUMENTOS FIRMADOS EN 1 CLIC (PDF) -->
-            <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-4">
-                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-                    <div>
-                        <h2 class="text-sm font-extrabold text-slate-900">📄 Emitir Documentos Firmados (PDF)</h2>
-                        <p class="text-[11px] text-slate-500">Incluyen logo del consultorio y firma precargada del doctor.</p>
-                    </div>
-                    <% if (!doctorDefecto?.firma_url) { %>
-                        <a href="/mi-clinica/mi-firma" class="text-[10px] font-extrabold bg-amber-100 text-amber-900 px-2.5 py-1 rounded-lg">⚠️ Cargar firma</a>
-                    <% } else { %>
-                        <span class="text-[10px] font-extrabold bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-lg">✅ Firma lista</span>
-                    <% } %>
-                </div>
-
-                <!-- Receta Médica -->
-                <details open class="border border-slate-200 rounded-xl overflow-hidden">
-                    <summary class="px-4 py-2.5 bg-slate-50 text-xs font-extrabold text-slate-800 cursor-pointer">💊 Receta Médica</summary>
-                    <form action="/mi-clinica/paciente/<%= paciente._id %>/pdf/receta" method="POST" target="_blank" class="p-3.5 space-y-2.5 text-xs">
-                        <% if (esAdmin && doctores.length > 1) { %>
-                        <select name="doctor_id" class="w-full border border-slate-300 rounded-lg p-2 bg-white font-semibold">
-                            <% doctores.forEach(d => { %><option value="<%= d._id %>" <%= String(d._id) === String(doctorDefecto?._id) ? 'selected' : '' %>>Firma: <%= d.nombre %></option><% }) %>
-                        </select>
-                        <% } %>
-                        <textarea name="contenido" rows="3" required placeholder="Ej: 1. Ibuprofeno 400 mg — 1 tableta cada 8 horas por 3 días si presenta molestia.&#10;2. Cera de ortodoncia — aplicar sobre el bracket en caso de roce." class="w-full border border-slate-300 rounded-lg p-2"></textarea>
-                        <input type="text" name="indicaciones" placeholder="Indicaciones extra (opcional)" class="w-full border border-slate-300 rounded-lg p-2">
-                        <button type="submit" class="w-full bg-[#0B1120] hover:bg-slate-800 text-[#C5A059] font-extrabold py-2 rounded-lg">⬇️ Generar Receta PDF</button>
-                    </form>
-                </details>
-
-                <!-- Certificado de Asistencia -->
-                <details class="border border-slate-200 rounded-xl overflow-hidden">
-                    <summary class="px-4 py-2.5 bg-slate-50 text-xs font-extrabold text-slate-800 cursor-pointer">🏫 Certificado de Asistencia / Justificante</summary>
-                    <form action="/mi-clinica/paciente/<%= paciente._id %>/pdf/certificado" method="POST" target="_blank" class="p-3.5 space-y-2.5 text-xs">
-                        <% if (esAdmin && doctores.length > 1) { %>
-                        <select name="doctor_id" class="w-full border border-slate-300 rounded-lg p-2 bg-white font-semibold">
-                            <% doctores.forEach(d => { %><option value="<%= d._id %>" <%= String(d._id) === String(doctorDefecto?._id) ? 'selected' : '' %>>Firma: <%= d.nombre %></option><% }) %>
-                        </select>
-                        <% } %>
-                        <input type="text" name="motivo" value="control programado de tratamiento de ortodoncia" class="w-full border border-slate-300 rounded-lg p-2">
-                        <input type="text" name="horario_atencion" placeholder="Horario de atención (Ej: 10:00 a 10:45)" class="w-full border border-slate-300 rounded-lg p-2">
-                        <input type="text" name="reposo" placeholder="Observación o reposo (Opcional)" class="w-full border border-slate-300 rounded-lg p-2">
-                        <button type="submit" class="w-full bg-[#0B1120] hover:bg-slate-800 text-[#C5A059] font-extrabold py-2 rounded-lg">⬇️ Generar Certificado PDF</button>
-                    </form>
-                </details>
-
-                <!-- Orden de Radiografías / Estudios -->
-                <details class="border border-slate-200 rounded-xl overflow-hidden">
-                    <summary class="px-4 py-2.5 bg-slate-50 text-xs font-extrabold text-slate-800 cursor-pointer">🩻 Orden de Radiografías / Estudios</summary>
-                    <form action="/mi-clinica/paciente/<%= paciente._id %>/pdf/orden_estudios" method="POST" target="_blank" class="p-3.5 space-y-2.5 text-xs">
-                        <% if (esAdmin && doctores.length > 1) { %>
-                        <select name="doctor_id" class="w-full border border-slate-300 rounded-lg p-2 bg-white font-semibold">
-                            <% doctores.forEach(d => { %><option value="<%= d._id %>" <%= String(d._id) === String(doctorDefecto?._id) ? 'selected' : '' %>>Firma: <%= d.nombre %></option><% }) %>
-                        </select>
-                        <% } %>
-                        <div class="grid grid-cols-1 gap-1.5">
-                            <% ['Radiografía Panorámica Digital', 'Radiografía Cefalométrica Lateral', 'Fotografías Clínicas Intra y Extraorales', 'Escaneo Intraoral 3D / Modelos Digitales', 'Tomografía Cone Beam (CBCT)'].forEach(est => { %>
-                            <label class="inline-flex items-center gap-2 font-semibold text-slate-700 cursor-pointer">
-                                <input type="checkbox" name="estudios[]" value="<%= est %>" class="rounded">
-                                <span><%= est %></span>
-                            </label>
-                            <% }) %>
-                        </div>
-                        <textarea name="contenido" rows="2" placeholder="Notas o piezas específicas para el centro radiológico..." class="w-full border border-slate-300 rounded-lg p-2"></textarea>
-                        <button type="submit" class="w-full bg-[#0B1120] hover:bg-slate-800 text-[#C5A059] font-extrabold py-2 rounded-lg">⬇️ Generar Orden PDF</button>
-                    </form>
-                </details>
-            </div>
-        </div>
+    <!-- PANEL 1: RESUMEN & EVOLUCIONES (FUERA DEL FORM DE HISTORIA) -->
+    <div data-panel="resumen" class="space-y-6">
+        <%- include('expediente_partials/tab_resumen', { m1, m6, m8, m9, m10, listaAlertasRojas }) %>
     </div>
+
+    <!-- FORMULARIO ÚNICO DE HISTORIA CLÍNICA (MÓDULOS 1 AL 10) -->
+    <form action="/mi-clinica/paciente/<%= paciente._id %>/expediente/guardar" method="POST" id="formExpediente" class="space-y-6">
+        <input type="hidden" name="odontograma_json" id="inputOdontogramaJson" value="">
+        <input type="hidden" name="subtab_actual" id="inputSubtabActual" value="<%= subtabActiva %>">
+
+        <!-- Barra de Guardado visible en pestañas 2, 3, 4 y 5 -->
+        <div id="barraGuardarHistoria" class="hidden bg-white rounded-2xl border border-slate-200 shadow-xs px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+            <p class="text-xs text-slate-600">
+                <strong class="text-slate-900">Historia Clínica Integral (10 Módulos)</strong> · Puedes navegar entre pestañas y guardar todo con un solo clic.
+            </p>
+            <button type="submit" <%= esSoloLectura ? 'disabled' : '' %> class="bg-[#0B1120] hover:bg-slate-800 disabled:opacity-40 text-[#C5A059] text-xs font-extrabold px-5 py-2.5 rounded-xl shadow transition">💾 Guardar Historia Clínica</button>
+        </div>
+
+        <!-- PANEL 2: FILIACIÓN, ANAMNESIS, EXTRAORAL & ATM (MÓDULOS 1-4) -->
+        <div data-panel="anamnesis" class="hidden space-y-6">
+            <%- include('expediente_partials/tab_anamnesis', { m1, m2, m3, m4 }) %>
+        </div>
+
+        <!-- PANEL 3: INTRAORAL, ODONTOGRAMA & OCLUSIÓN 3 PLANOS (MÓDULOS 5-6) -->
+        <div data-panel="intraoral" class="hidden space-y-6">
+            <%- include('expediente_partials/tab_intraoral', { m5, m6 }) %>
+        </div>
+
+        <!-- PANEL 4: CEFALOMETRÍA, DIAGNÓSTICO, PLAN & CEMENTADO (MÓDULOS 7-9) -->
+        <div data-panel="cefalometria" class="hidden space-y-6">
+            <%- include('expediente_partials/tab_cefalometria', { m7, m8, m9 }) %>
+        </div>
+
+        <!-- MÓDULO 10 (RETENCIÓN Y ALTA) VISIBLE EN PESTAÑA 5 -->
+        <div data-panel="fotos" class="hidden space-y-6">
+            <%- include('expediente_partials/tab_retencion_form', { m10 }) %>
+        </div>
+    </form>
+
+    <!-- PANEL 5 (CONTINUACIÓN): FOTOS + PDFs RÁPIDOS (FUERA DEL FORM DE HISTORIA) -->
+    <div data-panel="fotos" class="hidden space-y-6">
+        <%- include('expediente_partials/tab_fotos_pdfs', { diasRestantesBorrado }) %>
+    </div>
+
 </main>
 
 <script>
-    // 1. ODONTOGRAMA INTERACTIVO LIVIANO
-    const ESTADOS_DIENTE = ['', 'ausente', 'extraccion', 'retenido', 'despegado', 'banda'];
+    // 1. NAVEGACIÓN DE SUB-PESTAÑAS
+    function activarSubtab(tab) {
+        document.querySelectorAll('[data-panel]').forEach(el => {
+            el.classList.toggle('hidden', el.dataset.panel !== tab);
+        });
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            const activo = btn.dataset.tabBtn === tab;
+            btn.className = 'tab-btn px-3.5 py-2 rounded-xl font-bold whitespace-nowrap transition ' +
+                (activo ? 'bg-[#C5A059] text-[#0B1120] shadow' : 'text-slate-300 hover:bg-white/10 hover:text-white');
+        });
+        const barra = document.getElementById('barraGuardarHistoria');
+        if (barra) barra.classList.toggle('hidden', tab === 'resumen');
+        const inp = document.getElementById('inputSubtabActual');
+        if (inp) inp.value = tab;
+    }
+    activarSubtab('<%= subtabActiva %>');
+
+    // 2. ODONTOGRAMA INTERACTIVO AMPLIADO (FDI PERMANENTES + DECIDUOS)
+    const ESTADOS_DIENTE = ['', 'ausente', 'extraccion', 'retenido', 'despegado', 'banda', 'caries', 'endodoncia', 'implante', 'anquilosis'];
     const CLASES_DIENTE = {
         '': 'bg-white text-slate-700 border-slate-300',
         'ausente': 'bg-slate-300 text-slate-600 border-slate-400 line-through',
-        'extraccion': 'bg-red-500 text-white border-red-600',
+        'extraccion': 'bg-red-600 text-white border-red-700',
         'retenido': 'bg-purple-600 text-white border-purple-700',
         'despegado': 'bg-amber-400 text-slate-900 border-amber-500',
-        'banda': 'bg-sky-600 text-white border-sky-700'
+        'banda': 'bg-sky-600 text-white border-sky-700',
+        'caries': 'bg-rose-400 text-white border-rose-500',
+        'endodoncia': 'bg-indigo-600 text-white border-indigo-700',
+        'implante': 'bg-teal-600 text-white border-teal-700',
+        'anquilosis': 'bg-stone-700 text-white border-stone-800'
     };
-    const mapaOdonto = <%- JSON.stringify(historia.odontograma_notas || {}) %>;
+    const mapaOdonto = <%- JSON.stringify(historia.odontograma_notas || {}).replace(/</g, '\\u003c') %>;
 
     function aplicarEstiloDiente(btn, estado) {
         btn.className = 'diente-btn w-8 h-8 rounded-lg border text-[11px] font-extrabold ' + (CLASES_DIENTE[estado] || CLASES_DIENTE['']);
-        btn.title = estado ? ('Estado: ' + estado) : 'Normal';
+        btn.title = estado ? ('Pieza ' + btn.dataset.diente + ': ' + estado.toUpperCase()) : ('Pieza ' + btn.dataset.diente + ': Normal');
     }
     function sincronizarOdontoInput() {
         const limpio = {};
@@ -410,8 +198,7 @@ const inferioresIzq = [31,32,33,34,35,36,37,38];
         document.getElementById('inputOdontogramaJson').value = JSON.stringify(limpio);
     }
     document.querySelectorAll('.diente-btn').forEach(btn => {
-        const n = btn.dataset.diente;
-        aplicarEstiloDiente(btn, mapaOdonto[n] || '');
+        aplicarEstiloDiente(btn, mapaOdonto[btn.dataset.diente] || '');
     });
     sincronizarOdontoInput();
 
@@ -424,7 +211,7 @@ const inferioresIzq = [31,32,33,34,35,36,37,38];
         sincronizarOdontoInput();
     }
 
-    // 2. COMPRESIÓN DE FOTOS EN NAVEGADOR (HTML5 CANVAS -> JPEG <=1280px ~110 KB)
+    // 3. COMPRESIÓN DE FOTOS EN NAVEGADOR (HTML5 CANVAS -> JPEG <=1280px ~110 KB)
     function comprimirFotoNavegador(file) {
         return new Promise((resolve, reject) => {
             const img = new Image();
@@ -462,7 +249,7 @@ const inferioresIzq = [31,32,33,34,35,36,37,38];
                 input.value = '';
                 return;
             }
-            window.location.reload();
+            window.location.href = '/mi-clinica/paciente/<%= paciente._id %>/expediente?subtab=fotos';
         } catch (e) {
             alert('❌ Error procesando la fotografía.');
             lbl.textContent = txtOrig;
@@ -470,7 +257,7 @@ const inferioresIzq = [31,32,33,34,35,36,37,38];
         }
     }
 
-    // 3. COPILOTO IA PARA EVOLUCIONES (GEMINI 2.5 FLASH-LITE)
+    // 4. COPILOTO IA PARA EVOLUCIONES (GEMINI 2.5 FLASH-LITE)
     async function mejorarNotaIA() {
         const procEl = document.getElementById('evProcedimiento');
         const indEl = document.getElementById('evIndicaciones');
@@ -489,7 +276,8 @@ const inferioresIzq = [31,32,33,34,35,36,37,38];
                 body: JSON.stringify({
                     apuntes: procEl.value,
                     arco_superior: document.getElementById('evArcoSup').value,
-                    arco_inferior: document.getElementById('evArcoInf').value
+                    arco_inferior: document.getElementById('evArcoInf').value,
+                    mecanica_aplicada: document.getElementById('evMecanica').value
                 })
             });
             const data = await resp.json();

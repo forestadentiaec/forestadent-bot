@@ -1,0 +1,185 @@
+<%
+const supDer = [18,17,16,15,14,13,12,11], supIzq = [21,22,23,24,25,26,27,28];
+const infDer = [48,47,46,45,44,43,42,41], infIzq = [31,32,33,34,35,36,37,38];
+const decSupDer = [55,54,53,52,51], decSupIzq = [61,62,63,64,65];
+const decInfDer = [85,84,83,82,81], decInfIzq = [71,72,73,74,75];
+%>
+
+<!-- MÓDULO 5: EXAMEN INTRAORAL, PERIODONTAL Y ODONTOGRAMA FDI -->
+<section class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-4 text-xs">
+    <h2 class="text-sm font-extrabold text-slate-900 border-b border-slate-100 pb-2.5">5. Examen Intraoral, Salud Periodontal y Odontograma FDI</h2>
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Tipo de dentición</label>
+            <select name="m5_tipo_denticion" class="w-full border border-slate-300 rounded-xl p-2 bg-white font-semibold">
+                <% ['Permanente', 'Mixta temprana', 'Mixta tardía', 'Decidua'].forEach(op => { %><option value="<%= op %>" <%= m5.tipo_denticion === op ? 'selected' : '' %>><%= op %></option><% }) %>
+            </select>
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Higiene oral</label>
+            <select name="m5_higiene_oral" class="w-full border border-slate-300 rounded-xl p-2 bg-white font-semibold">
+                <% ['Buena', 'Regular', 'Deficiente'].forEach(op => { %><option value="<%= op %>" <%= m5.higiene_oral === op ? 'selected' : '' %>><%= op %></option><% }) %>
+            </select>
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Biotipo gingival</label>
+            <select name="m5_biotipo_gingival" class="w-full border border-slate-300 rounded-xl p-2 bg-white font-semibold">
+                <% ['Grueso', 'Fino (riesgo recesiones)', 'Mixto'].forEach(op => { %><option value="<%= op %>" <%= m5.biotipo_gingival === op ? 'selected' : '' %>><%= op %></option><% }) %>
+            </select>
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Inflamación / Sangrado</label>
+            <select name="m5_inflamacion_sangrado" class="w-full border border-slate-300 rounded-xl p-2 bg-white font-semibold">
+                <% ['Ausente', 'Localizada', 'Generalizada'].forEach(op => { %><option value="<%= op %>" <%= m5.inflamacion_sangrado === op ? 'selected' : '' %>><%= op %></option><% }) %>
+            </select>
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Recesiones gingivales</label>
+            <input type="text" name="m5_recesiones_gingivales" value="<%= m5.recesiones_gingivales || 'Ninguna' %>" placeholder="Piezas afectadas" class="w-full border border-slate-300 rounded-xl p-2">
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Amígdalas / Vía aérea</label>
+            <select name="m5_amigdalas" class="w-full border border-slate-300 rounded-xl p-2 bg-white font-semibold">
+                <% ['Normales', 'Hipertróficas', 'Amigdalectomía previa'].forEach(op => { %><option value="<%= op %>" <%= m5.amigdalas === op ? 'selected' : '' %>><%= op %></option><% }) %>
+            </select>
+        </div>
+        <div class="col-span-2">
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Tejidos blandos, lengua y frenillos</label>
+            <input type="text" name="m5_tejidos_blandos_frenillos" value="<%= m5.tejidos_blandos_frenillos || 'Sin hallazgos patológicos' %>" class="w-full border border-slate-300 rounded-xl p-2">
+        </div>
+    </div>
+
+    <!-- Odontograma Interactivo Ampliado -->
+    <div class="pt-3 border-t border-slate-100 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <p class="font-extrabold text-slate-800">🦷 Odontograma Interactivo FDI (toca cada pieza para rotar su estado)</p>
+            <button type="button" onclick="document.getElementById('bloqueDeciduos').classList.toggle('hidden')" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px] px-3 py-1 rounded-lg">👶 Mostrar/Ocultar Dentición Decidua (55–85)</button>
+        </div>
+        <div class="flex flex-wrap gap-1.5 text-[10px] font-bold">
+            <span class="px-2 py-0.5 rounded bg-slate-300 text-slate-700">Ausente</span>
+            <span class="px-2 py-0.5 rounded bg-red-600 text-white">Extracción</span>
+            <span class="px-2 py-0.5 rounded bg-purple-600 text-white">Retenido</span>
+            <span class="px-2 py-0.5 rounded bg-amber-400 text-slate-900">Despegado</span>
+            <span class="px-2 py-0.5 rounded bg-sky-600 text-white">Banda/Tubo</span>
+            <span class="px-2 py-0.5 rounded bg-rose-400 text-white">Caries</span>
+            <span class="px-2 py-0.5 rounded bg-indigo-600 text-white">Endodoncia</span>
+            <span class="px-2 py-0.5 rounded bg-teal-600 text-white">Implante</span>
+            <span class="px-2 py-0.5 rounded bg-stone-700 text-white">Anquilosis</span>
+        </div>
+
+        <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2 overflow-x-auto">
+            <div class="flex items-center justify-center gap-1 min-w-[560px]">
+                <% supDer.forEach(n => { %><button type="button" data-diente="<%= n %>" onclick="ciclarDiente(this)" class="diente-btn w-8 h-8 rounded-lg border border-slate-300 bg-white text-[11px] font-extrabold text-slate-700"><%= n %></button><% }) %>
+                <span class="w-2.5 border-l-2 border-slate-400 h-7"></span>
+                <% supIzq.forEach(n => { %><button type="button" data-diente="<%= n %>" onclick="ciclarDiente(this)" class="diente-btn w-8 h-8 rounded-lg border border-slate-300 bg-white text-[11px] font-extrabold text-slate-700"><%= n %></button><% }) %>
+            </div>
+
+            <div id="bloqueDeciduos" class="<%= m5.tipo_denticion && m5.tipo_denticion !== 'Permanente' ? '' : 'hidden' %> space-y-1.5 py-1.5 border-y border-dashed border-slate-300">
+                <div class="flex items-center justify-center gap-1 min-w-[560px]">
+                    <% decSupDer.forEach(n => { %><button type="button" data-diente="<%= n %>" onclick="ciclarDiente(this)" class="diente-btn w-8 h-8 rounded-lg border border-slate-300 bg-white text-[11px] font-extrabold text-slate-700"><%= n %></button><% }) %>
+                    <span class="w-2.5 border-l-2 border-slate-400 h-7"></span>
+                    <% decSupIzq.forEach(n => { %><button type="button" data-diente="<%= n %>" onclick="ciclarDiente(this)" class="diente-btn w-8 h-8 rounded-lg border border-slate-300 bg-white text-[11px] font-extrabold text-slate-700"><%= n %></button><% }) %>
+                </div>
+                <div class="flex items-center justify-center gap-1 min-w-[560px]">
+                    <% decInfDer.forEach(n => { %><button type="button" data-diente="<%= n %>" onclick="ciclarDiente(this)" class="diente-btn w-8 h-8 rounded-lg border border-slate-300 bg-white text-[11px] font-extrabold text-slate-700"><%= n %></button><% }) %>
+                    <span class="w-2.5 border-l-2 border-slate-400 h-7"></span>
+                    <% decInfIzq.forEach(n => { %><button type="button" data-diente="<%= n %>" onclick="ciclarDiente(this)" class="diente-btn w-8 h-8 rounded-lg border border-slate-300 bg-white text-[11px] font-extrabold text-slate-700"><%= n %></button><% }) %>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-center gap-1 min-w-[560px]">
+                <% infDer.forEach(n => { %><button type="button" data-diente="<%= n %>" onclick="ciclarDiente(this)" class="diente-btn w-8 h-8 rounded-lg border border-slate-300 bg-white text-[11px] font-extrabold text-slate-700"><%= n %></button><% }) %>
+                <span class="w-2.5 border-l-2 border-slate-400 h-7"></span>
+                <% infIzq.forEach(n => { %><button type="button" data-diente="<%= n %>" onclick="ciclarDiente(this)" class="diente-btn w-8 h-8 rounded-lg border border-slate-300 bg-white text-[11px] font-extrabold text-slate-700"><%= n %></button><% }) %>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- MÓDULO 6: ANÁLISIS OCLUSAL EN 3 PLANOS + ESPACIO / BOLTON -->
+<section class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-4 text-xs">
+    <h2 class="text-sm font-extrabold text-slate-900 border-b border-slate-100 pb-2.5">6. Análisis Oclusal (Sagital, Vertical, Transversal) y Espacio</h2>
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Maloclusión General</label>
+            <select name="maloclusion" class="w-full border border-slate-300 rounded-xl p-2 bg-white font-extrabold">
+                <% ['Clase I', 'Clase II Div. 1', 'Clase II Div. 2', 'Clase III', 'Mordida Abierta', 'Mordida Profunda', 'Mordida Cruzada'].forEach(m => { %><option value="<%= m %>" <%= historia.maloclusion === m ? 'selected' : '' %>><%= m %></option><% }) %>
+            </select>
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Molar Derecha</label>
+            <select name="m6_molar_der" class="w-full border border-slate-300 rounded-xl p-2 bg-white">
+                <% ['Clase I', 'Clase II (1/2)', 'Clase II completa', 'Clase III', 'No valorable'].forEach(op => { %><option value="<%= op %>" <%= m6.molar_der === op ? 'selected' : '' %>><%= op %></option><% }) %>
+            </select>
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Molar Izquierda</label>
+            <select name="m6_molar_izq" class="w-full border border-slate-300 rounded-xl p-2 bg-white">
+                <% ['Clase I', 'Clase II (1/2)', 'Clase II completa', 'Clase III', 'No valorable'].forEach(op => { %><option value="<%= op %>" <%= m6.molar_izq === op ? 'selected' : '' %>><%= op %></option><% }) %>
+            </select>
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Canina Derecha</label>
+            <select name="m6_canina_der" class="w-full border border-slate-300 rounded-xl p-2 bg-white">
+                <% ['Clase I', 'Clase II', 'Clase III', 'No erupcionado'].forEach(op => { %><option value="<%= op %>" <%= m6.canina_der === op ? 'selected' : '' %>><%= op %></option><% }) %>
+            </select>
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Canina Izquierda</label>
+            <select name="m6_canina_izq" class="w-full border border-slate-300 rounded-xl p-2 bg-white">
+                <% ['Clase I', 'Clase II', 'Clase III', 'No erupcionado'].forEach(op => { %><option value="<%= op %>" <%= m6.canina_izq === op ? 'selected' : '' %>><%= op %></option><% }) %>
+            </select>
+        </div>
+
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Overjet / Resalte (mm)</label>
+            <input type="text" name="m6_overjet_mm" value="<%= m6.overjet_mm || '' %>" placeholder="Ej: 3 mm" class="w-full border border-slate-300 rounded-xl p-2">
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Overbite / Sobremord.</label>
+            <input type="text" name="m6_overbite_mm" value="<%= m6.overbite_mm || '' %>" placeholder="Ej: 30% o 3 mm" class="w-full border border-slate-300 rounded-xl p-2">
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Plano Vertical</label>
+            <select name="m6_mordida_vertical" class="w-full border border-slate-300 rounded-xl p-2 bg-white">
+                <% ['Normal', 'Mordida profunda', 'Mordida abierta anterior', 'Mordida abierta posterior', 'Borde a borde'].forEach(op => { %><option value="<%= op %>" <%= m6.mordida_vertical === op ? 'selected' : '' %>><%= op %></option><% }) %>
+            </select>
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Curva de Spee</label>
+            <select name="m6_curva_spee" class="w-full border border-slate-300 rounded-xl p-2 bg-white">
+                <% ['Plana / Normal', 'Moderada (2-3 mm)', 'Profunda (>3 mm)', 'Invertida'].forEach(op => { %><option value="<%= op %>" <%= m6.curva_spee === op ? 'selected' : '' %>><%= op %></option><% }) %>
+            </select>
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Plano Transversal</label>
+            <select name="m6_mordida_cruzada" class="w-full border border-slate-300 rounded-xl p-2 bg-white">
+                <% ['Ausente', 'Cruzada unilateral der.', 'Cruzada unilateral izq.', 'Cruzada bilateral', 'Cruzada anterior', 'Brodie / Tijera'].forEach(op => { %><option value="<%= op %>" <%= m6.mordida_cruzada === op ? 'selected' : '' %>><%= op %></option><% }) %>
+            </select>
+        </div>
+
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Línea Media Sup.</label>
+            <input type="text" name="m6_linea_media_sup" value="<%= m6.linea_media_sup || 'Centrada' %>" class="w-full border border-slate-300 rounded-xl p-2">
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Línea Media Inf.</label>
+            <input type="text" name="m6_linea_media_inf" value="<%= m6.linea_media_inf || 'Centrada' %>" class="w-full border border-slate-300 rounded-xl p-2">
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Discrepancia Sup (mm)</label>
+            <input type="text" name="m6_discrepancia_sup_mm" value="<%= m6.discrepancia_sup_mm || '' %>" placeholder="Ej: -4 mm o +2 mm" class="w-full border border-slate-300 rounded-xl p-2">
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Discrepancia Inf (mm)</label>
+            <input type="text" name="m6_discrepancia_inf_mm" value="<%= m6.discrepancia_inf_mm || '' %>" placeholder="Ej: -6 mm" class="w-full border border-slate-300 rounded-xl p-2">
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Bolton (Ant / Total)</label>
+            <div class="grid grid-cols-2 gap-1">
+                <input type="text" name="m6_bolton_anterior" value="<%= m6.bolton_anterior || 'Normal' %>" placeholder="Ant." class="border border-slate-300 rounded-xl p-2">
+                <input type="text" name="m6_bolton_total" value="<%= m6.bolton_total || 'Normal' %>" placeholder="Tot." class="border border-slate-300 rounded-xl p-2">
+            </div>
+        </div>
+    </div>
+</section>
