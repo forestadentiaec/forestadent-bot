@@ -1,7 +1,9 @@
 const express = require('express');
 const router = express.Router();
-const { Usuario } = require('../modelos/BaseDatos');
+const { Usuario, Clinica } = require('../modelos/BaseDatos');
 const { htmlHead, menuNavegacion } = require('../vistas/Plantillas');
+const { normalizarTelefonoCRM, sincronizarClinicaEnCRM } = require('../utilidades/sync_crm');
+const { obtenerEstadoCuentaNormalizado } = require('../utilidades/creditos');
 
 function esc(str) {
     return String(str || '')
@@ -14,15 +16,33 @@ function esc(str) {
 
 router.get('/admin/clientes', async (req, res) => {
     try {
-        const clRaw = await Usuario.find().sort({ ultima_interaccion: -1, fecha_registro: -1 }).lean();
+        const [clRaw, clinicasRaw] = await Promise.all([
+            Usuario.find().sort({ ultima_interaccion: -1, fecha_registro: -1 }).lean(),
+            Clinica.find()
+                .select('_id slug nombre responsable telefono_whatsapp nivel_aliado estado_cuenta activo')
+                .sort({ fecha_creacion: -1 })
+                .lean()
+        ]);
+
+        // Mapa rápido teléfono normalizado -> Clínica IA
+        const mapaClinicaPorTel = {};
+        for (const cli of clinicasRaw) {
+            const k = normalizarTelefonoCRM(cli.telefono_whatsapp);
+            if (k && !mapaClinicaPorTel[k]) mapaClinicaPorTel[k] = cli;
+        }
 
         let countActivos = 0;
         let countEnfriandose = 0;
         let countRiesgo = 0;
+        let countConClinica = 0;
 
         const filas = clRaw.map(c => {
             const nombre = c.nombre_whatsapp || 'Sin nombre';
             const telefono = c.telefono || '';
+            const telNorm = normalizarTelefonoCRM(telefono);
+            const clinicaVinculada = telNorm ? mapaClinicaPorTel[telNorm] : null;
+            if (clinicaVinculada) countConClinica++;
+
             const fechaRef = c.ultima_interaccion || c.fecha_registro;
             const diasInactivo = fechaRef ? Math.floor((Date.now() - new Date(fechaRef)) / (1000 * 60 * 60 * 24)) : 99;
 
@@ -42,12 +62,30 @@ router.get('/admin/clientes', async (req, res) => {
                 estadoFiltro = 'riesgo';
             }
 
+            let badgeClinica = '';
+            if (clinicaVinculada) {
+                const estCli = obtenerEstadoCuentaNormalizado(clinicaVinculada);
+                const esTop = clinicaVinculada.nivel_aliado === 'top';
+                if (estCli === 'bloqueado') {
+                    badgeClinica = `<span class="bg-red-50 text-red-700 border border-red-200 text-[10px] font-extrabold px-2 py-0.5 rounded-full">🏥 ERP Bloqueado</span>`;
+                } else if (estCli === 'solo_lectura') {
+                    badgeClinica = `<span class="bg-amber-50 text-amber-800 border border-amber-300 text-[10px] font-extrabold px-2 py-0.5 rounded-full">🏥 ERP Lectura</span>`;
+                } else if (esTop) {
+                    badgeClinica = `<span class="bg-amber-100 text-amber-950 border border-amber-300 text-[10px] font-extrabold px-2 py-0.5 rounded-full">👑 Clínica IA Top</span>`;
+                } else {
+                    badgeClinica = `<span class="bg-indigo-50 text-indigo-800 border border-indigo-200 text-[10px] font-extrabold px-2 py-0.5 rounded-full">🏥 Clínica IA Activa</span>`;
+                }
+            }
+
             let iconoLugar = '🏥';
             if (c.tipo_establecimiento === 'clínica' || c.tipo_establecimiento === 'clinica') iconoLugar = '🏢';
             else if (c.tipo_establecimiento === 'universidad') iconoLugar = '🎓';
 
-            const etiquetaInstitucion = (c.institucion && c.institucion.trim() !== '')
-                ? `<p class="text-[10px] text-slate-600 font-bold uppercase mt-1 truncate max-w-[170px] bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-md inline-block">${esc(c.institucion)}</p>`
+            const nombreInstitucion = (c.institucion && c.institucion.trim() !== '')
+                ? c.institucion.trim()
+                : (clinicaVinculada ? clinicaVinculada.nombre : '');
+            const etiquetaInstitucion = nombreInstitucion
+                ? `<p class="text-[10px] text-slate-600 font-bold uppercase mt-1 truncate max-w-[180px] bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-md inline-block">${esc(nombreInstitucion)}</p>`
                 : '';
 
             const cJson = JSON.stringify({
@@ -58,22 +96,29 @@ router.get('/admin/clientes', async (req, res) => {
                 direccion: c.direccion || '',
                 especialidad: c.especialidad || 'Ortodoncia',
                 tipo: c.tipo_establecimiento || 'consultorio',
-                institucion: c.institucion || '',
+                institucion: nombreInstitucion,
                 etiquetas: c.etiquetas || '',
-                notas: c.notas || ''
+                notas: c.notas || '',
+                tieneClinica: Boolean(clinicaVinculada)
             }).replace(/</g, '\\u003c').replace(/'/g, '&#39;');
 
             const telLimpio = telefono.replace(/\D/g, '');
             const btnWa = telLimpio
-                ? `<a href="https://wa.me/${esc(telLimpio)}?text=${encodeURIComponent(`Hola ${nombre}, te saludamos desde Forestadent Ecuador.`)}" target="_blank" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3 py-2 rounded-xl text-[11px] transition text-center">📲</a>`
+                ? `<a href="https://wa.me/${esc(telLimpio)}?text=${encodeURIComponent(`Hola ${nombre}, te saludamos desde Forestadent Ecuador.`)}" target="_blank" title="Escribir por WhatsApp" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-2.5 py-2 rounded-xl text-[11px] transition text-center">📲</a>`
                 : '';
 
+            const btnPuenteClinica = clinicaVinculada
+                ? `<a href="/admin/clinicas?buscar=${encodeURIComponent(clinicaVinculada.nombre)}" title="Ver cuenta en Clínicas IA" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 font-extrabold px-2.5 py-2 rounded-xl text-[11px] transition whitespace-nowrap">🏥 Ver ERP</a>`
+                : `<a href="/admin/clinicas?crm_id=${esc(c._id)}" title="Activar Consultorio IA precargando estos datos" class="bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 font-extrabold px-2.5 py-2 rounded-xl text-[11px] transition whitespace-nowrap">🚀 Crear Clínica</a>`;
+
+            const textoBusqueda = `${nombre} ${telefono} ${c.ciudad || ''} ${nombreInstitucion} ${c.etiquetas || ''}`.toLowerCase();
+
             return `
-            <tr class="border-b border-slate-100 hover:bg-slate-50/80 transition fila-cliente" data-nombre="${esc(nombre.toLowerCase())}" data-estado="${estadoFiltro}">
+            <tr class="border-b border-slate-100 hover:bg-slate-50/80 transition fila-cliente" data-busqueda="${esc(textoBusqueda)}" data-estado="${estadoFiltro}" data-erp="${clinicaVinculada ? 'con_erp' : 'sin_erp'}">
                 <td class="px-4 py-4">
                     <p class="font-bold text-slate-900 text-sm">${esc(nombre)}</p>
                     <p class="text-[11px] text-slate-500 font-mono mb-1.5">+${esc(telefono)}</p>
-                    ${semaforo}
+                    <div class="flex flex-wrap gap-1">${semaforo}${badgeClinica}</div>
                 </td>
                 <td class="px-4 py-4 text-xs text-slate-600">
                     <p class="font-extrabold uppercase text-slate-800">${esc(c.ciudad || 'Quito')}</p>
@@ -85,17 +130,24 @@ router.get('/admin/clientes', async (req, res) => {
                     ${etiquetaInstitucion}
                 </td>
                 <td class="px-4 py-4">
-                    <p class="text-xs text-slate-600 font-medium max-w-[210px] truncate"><span class="font-bold text-amber-700">🏷️</span> ${esc(c.etiquetas || 'Sin etiquetas')}</p>
-                    <p class="text-[11px] text-slate-400 mt-1 max-w-[210px] truncate">📝 ${esc(c.notas || 'Sin notas')}</p>
+                    <p class="text-xs text-slate-600 font-medium max-w-[200px] truncate"><span class="font-bold text-amber-700">🏷️</span> ${esc(c.etiquetas || 'Sin etiquetas')}</p>
+                    <p class="text-[11px] text-slate-400 mt-1 max-w-[200px] truncate">📝 ${esc(c.notas || 'Sin notas')}</p>
                 </td>
                 <td class="px-4 py-4">
-                    <div class="flex items-center justify-center gap-1.5">
-                        <button onclick='abrirFicha(${cJson})' class="bg-forestaDark hover:bg-slate-800 text-white font-bold px-3.5 py-2 rounded-xl text-[11px] shadow-xs uppercase tracking-wider transition">📇 Ficha</button>
+                    <div class="flex items-center justify-end gap-1.5 flex-wrap">
+                        <button type="button" onclick='abrirFicha(${cJson})' class="bg-forestaDark hover:bg-slate-800 text-white font-bold px-3 py-2 rounded-xl text-[11px] shadow-xs uppercase tracking-wider transition">📇 Ficha</button>
+                        ${btnPuenteClinica}
                         ${btnWa}
+                        <form action="/admin/clientes/eliminar/${esc(c._id)}" method="POST" onsubmit="return confirm('¿Eliminar a ${esc(nombre)} del CRM Doctores? (No borra su Clínica IA si tiene una)');">
+                            <button type="submit" title="Eliminar contacto del CRM" class="bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-bold px-2.5 py-2 rounded-xl text-[11px] transition">🗑</button>
+                        </form>
                     </div>
                 </td>
             </tr>`;
         }).join('');
+
+        const alertaCRM = req.session.alertaCRM || null;
+        delete req.session.alertaCRM;
 
         res.send(`<!DOCTYPE html>
         <html lang="es">
@@ -103,7 +155,7 @@ router.get('/admin/clientes', async (req, res) => {
             <title>CRM Doctores B2B | Forestadent</title>
             ${htmlHead}
         </head>
-        <body class="bg-slate-100 min-h-screen">
+        <body class="bg-slate-100 min-h-screen pb-12">
             ${menuNavegacion}
             <div class="max-w-7xl mx-auto">
                 <!-- Encabezado -->
@@ -111,15 +163,31 @@ router.get('/admin/clientes', async (req, res) => {
                     <div>
                         <span class="inline-block text-[10px] font-extrabold uppercase tracking-widest text-forestaGold bg-forestaDark px-3 py-1 rounded-full mb-2">Cartera de Especialistas</span>
                         <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">Base de Datos CRM Doctores</h1>
-                        <p class="text-xs text-slate-500 mt-0.5">Directorio médico, semáforos de retención y perfiles institucionales B2B.</p>
+                        <p class="text-xs text-slate-500 mt-0.5">Directorio médico B2B conectado con Clínicas IA y Broadcast.</p>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <form action="/admin/clientes/sincronizar-clinicas" method="POST">
+                            <button type="submit" class="bg-forestaDark hover:bg-slate-800 text-forestaGold font-extrabold text-xs px-4 py-2.5 rounded-xl shadow-xs transition">
+                                🔄 Sincronizar Clínicas al CRM (${clinicasRaw.length})
+                            </button>
+                        </form>
+                        <a href="/admin/clinicas" class="bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 font-bold text-xs px-4 py-2.5 rounded-xl shadow-xs transition">
+                            🏥 Ir a Clínicas IA →
+                        </a>
                     </div>
                 </div>
 
+                ${alertaCRM ? `<div class="mb-5 px-5 py-3.5 rounded-2xl border text-xs font-bold ${alertaCRM.tipo === 'error' ? 'bg-red-50 border-red-200 text-red-800' : 'bg-emerald-50 border-emerald-200 text-emerald-900'}">${esc(alertaCRM.texto)}</div>` : ''}
+
                 <!-- KPIs CRM -->
-                <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+                <div class="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
                     <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
                         <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Total Doctores</p>
                         <p class="text-2xl font-extrabold text-slate-900 mt-1">${clRaw.length}</p>
+                    </div>
+                    <div class="bg-white p-4 rounded-2xl border border-indigo-200 shadow-xs">
+                        <p class="text-[10px] font-bold text-indigo-600 uppercase tracking-wider">🏥 Con Clínica IA</p>
+                        <p class="text-2xl font-extrabold text-indigo-800 mt-1">${countConClinica}</p>
                     </div>
                     <div class="bg-white p-4 rounded-2xl border border-emerald-200 shadow-xs">
                         <p class="text-[10px] font-bold text-emerald-600 uppercase tracking-wider">🟢 Activos (&le;15d)</p>
@@ -141,9 +209,14 @@ router.get('/admin/clientes', async (req, res) => {
                         <div class="flex flex-col md:flex-row gap-3">
                             <div class="flex-1 relative">
                                 <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">🔍</span>
-                                <input type="text" id="filtroBuscador" onkeyup="filtrarCRM()" placeholder="Buscar doctor por nombre..." class="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-medium focus:ring-2 focus:ring-forestaGold focus:border-forestaGold outline-none">
+                                <input type="text" id="filtroBuscador" onkeyup="filtrarCRM()" placeholder="Buscar por doctor, clínica, ciudad, teléfono o etiqueta..." class="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-medium focus:ring-2 focus:ring-forestaGold focus:border-forestaGold outline-none">
                             </div>
-                            <select id="filtroEstado" onchange="filtrarCRM()" class="border border-slate-300 rounded-xl py-2.5 px-3.5 text-xs font-bold text-slate-700 bg-white cursor-pointer outline-none w-full md:w-64">
+                            <select id="filtroErp" onchange="filtrarCRM()" class="border border-slate-300 rounded-xl py-2.5 px-3.5 text-xs font-bold text-slate-700 bg-white cursor-pointer outline-none w-full md:w-52">
+                                <option value="todos">🏥 Todos (ERP y Prospectos)</option>
+                                <option value="con_erp">✅ Solo con Clínica IA</option>
+                                <option value="sin_erp">🌱 Sin Clínica IA (Prospectos)</option>
+                            </select>
+                            <select id="filtroEstado" onchange="filtrarCRM()" class="border border-slate-300 rounded-xl py-2.5 px-3.5 text-xs font-bold text-slate-700 bg-white cursor-pointer outline-none w-full md:w-56">
                                 <option value="todos">🚦 Todos los Semáforos</option>
                                 <option value="activo">🟢 Activos (Últimos 15 días)</option>
                                 <option value="enfriandose">🟡 Enfriándose (15 - 45 días)</option>
@@ -160,10 +233,10 @@ router.get('/admin/clientes', async (req, res) => {
                                     <th class="px-4 py-3 font-bold">Ubicación</th>
                                     <th class="px-4 py-3 font-bold">Perfil / Institución</th>
                                     <th class="px-4 py-3 font-bold">Segmentación</th>
-                                    <th class="px-4 py-3 font-bold text-center">Gestión</th>
+                                    <th class="px-4 py-3 font-bold text-right">Gestión</th>
                                 </tr>
                             </thead>
-                            <tbody>${filas || '<tr><td colspan="5" class="p-10 text-center text-slate-400 text-sm">No hay clientes registrados</td></tr>'}</tbody>
+                            <tbody>${filas || '<tr><td colspan="5" class="p-10 text-center text-slate-400 text-sm">No hay doctores registrados todavía. Pulsa "Sincronizar Clínicas al CRM" arriba para importar tus aliados.</td></tr>'}</tbody>
                         </table>
                     </div>
                 </div>
@@ -173,21 +246,21 @@ router.get('/admin/clientes', async (req, res) => {
             <div id="modalFicha" class="fixed inset-0 bg-slate-950/60 z-50 hidden flex items-center justify-center backdrop-blur-xs p-4">
                 <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden border border-slate-200">
                     <div class="bg-forestaDark px-6 py-4 flex justify-between items-center border-b-4 border-forestaGold">
-                        <h3 class="text-base font-extrabold text-white uppercase tracking-wider">📇 Ficha Corporativa del Cliente</h3>
-                        <button onclick="cerrarFicha()" class="text-slate-400 hover:text-white text-2xl font-bold leading-none">&times;</button>
+                        <h3 class="text-base font-extrabold text-white uppercase tracking-wider">📇 Ficha Corporativa del Doctor</h3>
+                        <button type="button" onclick="cerrarFicha()" class="text-slate-400 hover:text-white text-2xl font-bold leading-none">&times;</button>
                     </div>
 
                     <div class="p-6 grid grid-cols-1 md:grid-cols-2 gap-4 max-h-[75vh] overflow-y-auto">
                         <input type="hidden" id="ficha_id">
 
-                        <div class="md:col-span-2 bg-slate-50 p-4 rounded-xl border border-slate-200 flex justify-between items-center">
+                        <div class="md:col-span-2 bg-slate-50 p-4 rounded-xl border border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
                             <div>
-                                <p class="text-[10px] font-bold text-slate-400 uppercase">Contacto Principal</p>
-                                <p id="ficha_nombre" class="text-base font-extrabold text-slate-900"></p>
+                                <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Nombre del Doctor</label>
+                                <input type="text" id="ficha_nombre_input" class="w-full border border-slate-300 bg-white rounded-lg px-3 py-1.5 text-sm font-extrabold text-slate-900 outline-none focus:border-forestaGold">
                             </div>
-                            <div class="text-right">
+                            <div class="sm:text-right">
                                 <p class="text-[10px] font-bold text-slate-400 uppercase">WhatsApp</p>
-                                <p id="ficha_telefono" class="text-sm font-bold text-sky-700 font-mono"></p>
+                                <p id="ficha_telefono" class="text-sm font-bold text-sky-700 font-mono mt-1"></p>
                             </div>
                         </div>
 
@@ -218,7 +291,7 @@ router.get('/admin/clientes', async (req, res) => {
                         </div>
 
                         <div class="md:col-span-2 border-t border-slate-200 pt-4 mt-1">
-                            <label class="block text-[11px] font-extrabold text-amber-800 uppercase mb-1">🏷️ Etiquetas para Marketing (Ej: VIP, Autoligado)</label>
+                            <label class="block text-[11px] font-extrabold text-amber-800 uppercase mb-1">🏷️ Etiquetas para Broadcast (Ej: Aliado ERP, VIP, Autoligado)</label>
                             <input type="text" id="ficha_etiquetas" class="w-full border border-amber-300 bg-amber-50/70 text-amber-950 rounded-xl p-2.5 text-sm font-bold focus:ring-1 focus:ring-forestaGold outline-none">
                         </div>
                         <div class="md:col-span-2">
@@ -227,28 +300,35 @@ router.get('/admin/clientes', async (req, res) => {
                         </div>
                     </div>
 
-                    <div class="bg-slate-50 px-6 py-4 border-t border-slate-200 flex justify-end gap-3">
-                        <button onclick="cerrarFicha()" class="px-5 py-2.5 bg-white border border-slate-300 text-slate-700 rounded-xl text-xs font-bold uppercase hover:bg-slate-100 transition">Cancelar</button>
-                        <button onclick="guardarFicha()" id="btnGuardarCRM" class="px-6 py-2.5 bg-forestaDark hover:bg-slate-800 text-forestaGold rounded-xl text-xs font-extrabold uppercase shadow-sm transition">💾 Guardar Cambios</button>
+                    <div class="bg-slate-50 px-6 py-4 border-t border-slate-200 flex flex-wrap justify-between items-center gap-3">
+                        <a id="btnModalCrearClinica" href="#" class="hidden px-4 py-2.5 bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 rounded-xl text-xs font-extrabold uppercase transition">🚀 Crear Clínica IA</a>
+                        <div class="flex gap-3 ml-auto">
+                            <button type="button" onclick="cerrarFicha()" class="px-5 py-2.5 bg-white border border-slate-300 text-slate-700 rounded-xl text-xs font-bold uppercase hover:bg-slate-100 transition">Cancelar</button>
+                            <button type="button" onclick="guardarFicha()" id="btnGuardarCRM" class="px-6 py-2.5 bg-forestaDark hover:bg-slate-800 text-forestaGold rounded-xl text-xs font-extrabold uppercase shadow-sm transition">💾 Guardar Cambios</button>
+                        </div>
                     </div>
                 </div>
             </div>
 
             <script>
                 function filtrarCRM() {
-                    const busqueda = document.getElementById('filtroBuscador').value.toLowerCase();
+                    const busqueda = (document.getElementById('filtroBuscador').value || '').toLowerCase();
                     const estado = document.getElementById('filtroEstado').value;
+                    const erp = document.getElementById('filtroErp').value;
                     document.querySelectorAll('.fila-cliente').forEach(fila => {
-                        const fNombre = fila.getAttribute('data-nombre') || '';
+                        const fBusq = fila.getAttribute('data-busqueda') || '';
                         const fEstado = fila.getAttribute('data-estado') || '';
-                        const ok = fNombre.includes(busqueda) && (estado === 'todos' || fEstado === estado);
+                        const fErp = fila.getAttribute('data-erp') || '';
+                        const ok = fBusq.includes(busqueda)
+                            && (estado === 'todos' || fEstado === estado)
+                            && (erp === 'todos' || fErp === erp);
                         fila.style.display = ok ? '' : 'none';
                     });
                 }
 
                 function abrirFicha(cliente) {
                     document.getElementById('ficha_id').value = cliente.id;
-                    document.getElementById('ficha_nombre').innerText = cliente.nombre;
+                    document.getElementById('ficha_nombre_input').value = cliente.nombre;
                     document.getElementById('ficha_telefono').innerText = '+' + cliente.telefono;
                     document.getElementById('ficha_ciudad').value = cliente.ciudad;
                     document.getElementById('ficha_direccion').value = cliente.direccion;
@@ -257,6 +337,15 @@ router.get('/admin/clientes', async (req, res) => {
                     document.getElementById('ficha_institucion').value = cliente.institucion;
                     document.getElementById('ficha_etiquetas').value = cliente.etiquetas;
                     document.getElementById('ficha_notas').value = cliente.notas || '';
+
+                    const btnCli = document.getElementById('btnModalCrearClinica');
+                    if (!cliente.tieneClinica) {
+                        btnCli.href = '/admin/clinicas?crm_id=' + encodeURIComponent(cliente.id);
+                        btnCli.classList.remove('hidden');
+                    } else {
+                        btnCli.classList.add('hidden');
+                    }
+
                     document.getElementById('modalFicha').classList.remove('hidden');
                 }
 
@@ -269,6 +358,7 @@ router.get('/admin/clientes', async (req, res) => {
                     btn.innerText = '⏳ Guardando...';
                     const data = {
                         id: document.getElementById('ficha_id').value,
+                        nombre_whatsapp: document.getElementById('ficha_nombre_input').value,
                         ciudad: document.getElementById('ficha_ciudad').value,
                         direccion: document.getElementById('ficha_direccion').value,
                         especialidad: document.getElementById('ficha_especialidad').value,
@@ -285,7 +375,6 @@ router.get('/admin/clientes', async (req, res) => {
                         });
                         const result = await res.json();
                         if (result.success) {
-                            alert('✅ Ficha institucional actualizada correctamente');
                             location.reload();
                         } else {
                             alert('❌ Hubo un error al guardar');
@@ -299,14 +388,62 @@ router.get('/admin/clientes', async (req, res) => {
             </script>
         </body>
         </html>`);
-    } catch (e) { res.status(500).send('Error en CRM'); }
+    } catch (e) {
+        console.error('❌ Error en CRM Doctores:', e);
+        res.status(500).send('Error en CRM');
+    }
 });
 
 router.post('/admin/clientes/actualizar', async (req, res) => {
     try {
-        await Usuario.findByIdAndUpdate(req.body.id, req.body);
+        const update = {
+            ciudad: String(req.body.ciudad || '').trim(),
+            direccion: String(req.body.direccion || '').trim(),
+            especialidad: String(req.body.especialidad || '').trim(),
+            tipo_establecimiento: String(req.body.tipo_establecimiento || 'consultorio').trim(),
+            institucion: String(req.body.institucion || '').trim(),
+            etiquetas: String(req.body.etiquetas || '').trim(),
+            notas: String(req.body.notas || '').trim()
+        };
+        if (typeof req.body.nombre_whatsapp === 'string' && req.body.nombre_whatsapp.trim()) {
+            update.nombre_whatsapp = req.body.nombre_whatsapp.trim();
+        }
+        await Usuario.findByIdAndUpdate(req.body.id, { $set: update });
         res.json({ success: true });
-    } catch (e) { res.json({ success: false }); }
+    } catch (e) {
+        res.json({ success: false });
+    }
+});
+
+router.post('/admin/clientes/sincronizar-clinicas', async (req, res) => {
+    try {
+        const clinicas = await Clinica.find().lean();
+        let creados = 0;
+        let actualizados = 0;
+        for (const cli of clinicas) {
+            const r = await sincronizarClinicaEnCRM(cli);
+            if (r.accion === 'creado') creados++;
+            else if (r.accion === 'actualizado') actualizados++;
+        }
+        req.session.alertaCRM = {
+            tipo: 'ok',
+            texto: `✅ Sincronización lista: ${creados} doctor(es) agregado(s) al CRM y ${actualizados} actualizado(s) con etiqueta "Aliado ERP".`
+        };
+    } catch (e) {
+        console.error('❌ Error sincronizando clínicas al CRM:', e);
+        req.session.alertaCRM = { tipo: 'error', texto: 'No se pudo completar la sincronización.' };
+    }
+    res.redirect('/admin/clientes');
+});
+
+router.post('/admin/clientes/eliminar/:id', async (req, res) => {
+    try {
+        await Usuario.findByIdAndDelete(req.params.id);
+        req.session.alertaCRM = { tipo: 'ok', texto: '✅ Contacto eliminado de CRM Doctores.' };
+    } catch (e) {
+        req.session.alertaCRM = { tipo: 'error', texto: 'No se pudo eliminar el contacto.' };
+    }
+    res.redirect('/admin/clientes');
 });
 
 module.exports = router;

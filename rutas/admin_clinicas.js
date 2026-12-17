@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const {
+    Usuario,
     Clinica,
     DoctorClinica,
     PacienteClinica,
@@ -34,6 +35,7 @@ const {
     calcularSaldoCreditosMemoria,
     obtenerComprasQuickBooks180Dias
 } = require('../utilidades/creditos');
+const { sincronizarClinicaEnCRM } = require('../utilidades/sync_crm');
 
 function esc(str) {
     return String(str || '')
@@ -109,6 +111,9 @@ function armarMensajeCredenciales({ nombre, responsable, urlPublica, urlLogin, u
 // ==========================================
 router.get('/admin/clinicas', async (req, res) => {
     try {
+        const crmIdParam = String(req.query.crm_id || '').trim();
+        const buscarInicial = String(req.query.buscar || '').trim();
+
         const [
             clinicas,
             solicitudesPendientes,
@@ -116,7 +121,8 @@ router.get('/admin/clinicas', async (req, res) => {
             conteosDoctores,
             conteosFotos,
             cfgGlobal,
-            datosQB
+            datosQB,
+            crmOrigen
         ] = await Promise.all([
             Clinica.find().sort({ fecha_creacion: -1 }).lean(),
             Solicitud.find({
@@ -130,8 +136,21 @@ router.get('/admin/clinicas', async (req, res) => {
                 { $group: { _id: '$clinica_id', total: { $sum: '$n' } } }
             ]),
             obtenerConfigGlobal(),
-            obtenerComprasQuickBooks180Dias()
+            obtenerComprasQuickBooks180Dias(),
+            /^[a-f0-9]{24}$/i.test(crmIdParam) ? Usuario.findById(crmIdParam).lean() : Promise.resolve(null)
         ]);
+
+        // Valores precargados cuando viene desde el botón "Crear Clínica" en CRM Doctores
+        const preNombre = crmOrigen
+            ? (crmOrigen.institucion && crmOrigen.institucion.trim() ? crmOrigen.institucion.trim() : `Consultorio ${crmOrigen.nombre_whatsapp || ''}`.trim())
+            : '';
+        const preResponsable = crmOrigen ? (crmOrigen.nombre_whatsapp || '').trim() : '';
+        const preTelefono = crmOrigen ? (crmOrigen.telefono || '').trim() : '';
+        const preCiudad = crmOrigen ? (crmOrigen.ciudad || 'Quito').trim() : 'Quito';
+        const preTipoRaw = String(crmOrigen?.tipo_establecimiento || 'consultorio').toLowerCase();
+        const preTipo = (preTipoRaw === 'clínica' || preTipoRaw === 'clinica')
+            ? 'clinica'
+            : (preTipoRaw === 'universidad' ? 'universidad' : 'consultorio');
 
         const mapaPacientes = {};
         let totalPacientesRed = 0;
@@ -181,7 +200,7 @@ router.get('/admin/clinicas', async (req, res) => {
         <div class="bg-emerald-50 border-2 border-emerald-400 rounded-2xl p-6 mb-6 shadow-md">
             <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
                 <div>
-                    <h3 class="text-base font-extrabold text-emerald-950">✅ Cuenta lista: ${esc(alertaCredenciales.nombre)}</h3>
+                    <h3 class="text-base font-extrabold text-emerald-950">✅ Cuenta lista y sincronizada al CRM: ${esc(alertaCredenciales.nombre)}</h3>
                     <p class="text-xs text-emerald-700 font-semibold mt-0.5">${esc(alertaCredenciales.estadoEnvioMeta)}</p>
                     ${alertaCredenciales.avisoLogo ? `<p class="text-xs text-amber-800 font-bold mt-1">⚠️ ${esc(alertaCredenciales.avisoLogo)}</p>` : ''}
                 </div>
@@ -361,12 +380,13 @@ router.get('/admin/clinicas', async (req, res) => {
                     <div>
                         <span class="inline-block text-[10px] font-extrabold uppercase tracking-widest text-forestaGold bg-forestaDark px-3 py-1 rounded-full mb-2">Gobernanza ERP & IA</span>
                         <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">Clínicas, Doctores & Universidades</h1>
-                        <p class="text-xs text-slate-500 mt-0.5">Niveles Regular (250 cr.) / Top (500 cr.), control de estados, presupuesto IA y radar QuickBooks (180 días).</p>
+                        <p class="text-xs text-slate-500 mt-0.5">Sincronizado con CRM Doctores · Niveles Regular (250 cr.) / Top (500 cr.) y radar QuickBooks (180 días).</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
                         ${cloudActivo
                             ? '<span class="text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-3 py-1.5 rounded-full">☁️ Cloudinary Activo</span>'
                             : '<span class="text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200 px-3 py-1.5 rounded-full">⏳ Cloudinary pendiente</span>'}
+                        <a href="/admin/clientes" class="bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 text-xs font-bold px-3.5 py-2 rounded-xl shadow-xs transition">👥 Ver CRM Doctores</a>
                         <a href="/mi-clinica/login" target="_blank" class="bg-forestaDark hover:bg-slate-800 text-forestaGold text-xs font-bold px-4 py-2 rounded-xl shadow-xs transition">🔐 Login de Doctores ↗</a>
                     </div>
                 </div>
@@ -437,25 +457,30 @@ router.get('/admin/clinicas', async (req, res) => {
                 </details>
 
                 <!-- Formulario Activar Nueva Clínica -->
-                <div class="bg-white rounded-2xl shadow-xs border border-slate-200 p-6 mb-6">
+                <div id="bloqueFormCrear" class="bg-white rounded-2xl shadow-xs border ${crmOrigen ? 'border-amber-400 ring-2 ring-amber-200' : 'border-slate-200'} p-6 mb-6">
+                    ${crmOrigen ? `
+                    <div class="mb-4 px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span class="font-extrabold text-amber-950">📇 Datos precargados desde CRM Doctores: ${esc(preResponsable)} (+${esc(preTelefono)}). Revisa el nombre comercial y pulsa Crear Cuenta.</span>
+                        <a href="/admin/clinicas" class="text-amber-800 font-bold underline">Limpiar</a>
+                    </div>` : ''}
                     <div class="mb-5 pb-3 border-b border-slate-100">
                         <h2 class="text-base font-extrabold text-slate-900">🏥 Activar Nueva Clínica / Doctor / Universidad</h2>
-                        <p class="text-xs text-slate-500 mt-0.5">Asigna su nivel inicial (Regular 250 cr. o Top 500 cr.) y vincúlala con su cliente de QuickBooks.</p>
+                        <p class="text-xs text-slate-500 mt-0.5">Al crear la cuenta se registra automáticamente en CRM Doctores con la etiqueta <strong>Aliado ERP</strong>.</p>
                     </div>
 
                     <form action="/admin/clinicas/crear" method="POST" enctype="multipart/form-data" id="formCrearClinica" class="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <input type="hidden" name="solicitud_id" id="inputSolicitudId" value="">
                         <div>
                             <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Nombre de Clínica / Consultorio *</label>
-                            <input type="text" name="nombre" id="inputNombreClinica" required placeholder="Ej: Ortodoncia Dra. Pérez" class="w-full border border-slate-300 rounded-xl p-2.5 text-sm outline-none focus:border-forestaGold">
+                            <input type="text" name="nombre" id="inputNombreClinica" required value="${esc(preNombre)}" placeholder="Ej: Ortodoncia Dra. Pérez" class="w-full border border-slate-300 rounded-xl p-2.5 text-sm outline-none focus:border-forestaGold">
                         </div>
                         <div>
                             <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Nombre del Doctor / Responsable *</label>
-                            <input type="text" name="responsable" id="inputResponsable" required placeholder="Ej: Dra. María Pérez" class="w-full border border-slate-300 rounded-xl p-2.5 text-sm outline-none focus:border-forestaGold">
+                            <input type="text" name="responsable" id="inputResponsable" required value="${esc(preResponsable)}" placeholder="Ej: Dra. María Pérez" class="w-full border border-slate-300 rounded-xl p-2.5 text-sm outline-none focus:border-forestaGold">
                         </div>
                         <div>
                             <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">WhatsApp del Consultorio *</label>
-                            <input type="text" name="telefono_whatsapp" id="inputTelefonoClinica" required placeholder="Ej: 0991234567" class="w-full border border-slate-300 rounded-xl p-2.5 text-sm outline-none focus:border-forestaGold">
+                            <input type="text" name="telefono_whatsapp" id="inputTelefonoClinica" required value="${esc(preTelefono)}" placeholder="Ej: 0991234567" class="w-full border border-slate-300 rounded-xl p-2.5 text-sm outline-none focus:border-forestaGold">
                         </div>
                         <div>
                             <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Nivel Aliado Forestadent</label>
@@ -472,11 +497,11 @@ router.get('/admin/clinicas', async (req, res) => {
                             <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Tipo / Ciudad</label>
                             <div class="grid grid-cols-2 gap-2">
                                 <select name="tipo" class="border border-slate-300 rounded-xl p-2.5 text-xs bg-white outline-none">
-                                    <option value="consultorio">Consultorio</option>
-                                    <option value="clinica">Clínica</option>
-                                    <option value="universidad">Universidad</option>
+                                    <option value="consultorio" ${preTipo === 'consultorio' ? 'selected' : ''}>Consultorio</option>
+                                    <option value="clinica" ${preTipo === 'clinica' ? 'selected' : ''}>Clínica</option>
+                                    <option value="universidad" ${preTipo === 'universidad' ? 'selected' : ''}>Universidad</option>
                                 </select>
-                                <input type="text" name="ciudad" value="Quito" class="border border-slate-300 rounded-xl p-2.5 text-xs outline-none">
+                                <input type="text" name="ciudad" value="${esc(preCiudad)}" class="border border-slate-300 rounded-xl p-2.5 text-xs outline-none">
                             </div>
                         </div>
                         <div class="md:col-span-2">
@@ -513,7 +538,7 @@ router.get('/admin/clinicas', async (req, res) => {
                         <h2 class="text-sm font-extrabold text-slate-900 uppercase tracking-wide">Directorio de Aliados · Uso IA vs. Compras 180 Días</h2>
                         <div class="relative w-full md:w-72">
                             <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">🔍</span>
-                            <input type="text" id="buscarClinicas" onkeyup="filtrarClinicas()" placeholder="Buscar clínica, doctor o QB..." class="w-full pl-9 pr-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-medium outline-none focus:border-forestaGold">
+                            <input type="text" id="buscarClinicas" value="${esc(buscarInicial)}" onkeyup="filtrarClinicas()" placeholder="Buscar clínica, doctor o QB..." class="w-full pl-9 pr-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-medium outline-none focus:border-forestaGold">
                         </div>
                     </div>
                     <div class="overflow-x-auto">
@@ -595,6 +620,10 @@ router.get('/admin/clinicas', async (req, res) => {
                         tr.style.display = !q || (tr.getAttribute('data-busqueda') || '').includes(q) ? '' : 'none';
                     });
                 }
+                if (document.getElementById('buscarClinicas').value) {
+                    filtrarClinicas();
+                }
+                ${crmOrigen ? "document.getElementById('bloqueFormCrear').scrollIntoView({ behavior: 'smooth' });" : ''}
                 function cerrarModalGestion() {
                     document.getElementById('modalGestion').classList.add('hidden');
                 }
@@ -642,7 +671,7 @@ router.get('/admin/clinicas', async (req, res) => {
 });
 
 // ==========================================
-// 2. CREAR NUEVA CLÍNICA + NIVEL + SILLÓN 1
+// 2. CREAR NUEVA CLÍNICA + NIVEL + SILLÓN 1 + SYNC CRM DOCTORES
 // ==========================================
 router.post('/admin/clinicas/crear', manejarSubidaImagen('logo_file'), async (req, res) => {
     try {
@@ -714,6 +743,7 @@ router.post('/admin/clinicas/crear', manejarSubidaImagen('logo_file'), async (re
         }).save();
 
         await asegurarDoctorPrincipal(nuevaClinica);
+        await sincronizarClinicaEnCRM(nuevaClinica).catch(() => {});
         if (solicitudId) await Solicitud.findByIdAndUpdate(solicitudId, { estado_atencion: 'atendido' }).catch(() => {});
 
         const baseUrl = obtenerUrlBase(req);
@@ -756,7 +786,7 @@ router.post('/admin/clinicas/configurar/:id', async (req, res) => {
         const creditos = Math.max(0, Math.min(5000, Number(req.body.creditos_ia_limite || defNivel.creditos_ia)));
         const fotos = Math.max(0, Math.min(2000, Number(req.body.limite_fotos || defNivel.limite_fotos)));
 
-        await Clinica.findByIdAndUpdate(req.params.id, {
+        const actualizada = await Clinica.findByIdAndUpdate(req.params.id, {
             $set: {
                 estado_cuenta: estado,
                 activo: estado !== 'bloqueado',
@@ -767,7 +797,9 @@ router.post('/admin/clinicas/configurar/:id', async (req, res) => {
                 nota_admin: String(req.body.nota_admin || '').trim(),
                 'modulos_erp.whatsapp_api': req.body.permitir_whatsapp_api === '1'
             }
-        });
+        }, { new: true }).lean();
+
+        if (actualizada) await sincronizarClinicaEnCRM(actualizada).catch(() => {});
     } catch (e) {
         console.error('❌ Error configurando clínica:', e);
     }
@@ -783,10 +815,12 @@ router.post('/admin/clinicas/nivel/:id', async (req, res) => {
         if (clinica) {
             const nuevoNivel = clinica.nivel_aliado === 'top' ? 'regular' : 'top';
             const def = obtenerDefaultsNivel(nuevoNivel);
-            await Clinica.updateOne(
-                { _id: req.params.id },
-                { $set: { nivel_aliado: nuevoNivel, creditos_ia_limite: def.creditos_ia, limite_fotos: def.limite_fotos } }
-            );
+            const actualizada = await Clinica.findByIdAndUpdate(
+                req.params.id,
+                { $set: { nivel_aliado: nuevoNivel, creditos_ia_limite: def.creditos_ia, limite_fotos: def.limite_fotos } },
+                { new: true }
+            ).lean();
+            if (actualizada) await sincronizarClinicaEnCRM(actualizada).catch(() => {});
         }
     } catch (e) {
         console.error('❌ Error alternando nivel:', e);
