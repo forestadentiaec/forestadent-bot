@@ -59,12 +59,10 @@ const menuNavegacion = `
 <!-- Barra superior fija en móvil y tablet -->
 <header class="lg:hidden fixed top-0 left-0 right-0 bg-forestaDark text-white px-4 py-2.5 flex items-center justify-between border-b-2 border-forestaGold z-40 shadow-lg hide-on-print">
     <div class="flex items-center gap-3 min-w-0">
-        <div class="bg-white rounded-lg h-10 w-28 flex items-center justify-center overflow-hidden flex-shrink-0 shadow-xs">
-            <img src="/logo-vector-forestadent.webp" alt="Forestadent" class="w-full h-full object-contain scale-[1.35]" onerror="this.style.display='none'">
-        </div>
-        <div class="truncate">
-            <p class="text-xs font-extrabold uppercase tracking-wider leading-tight truncate">Torre de Control</p>
-            <p class="text-[10px] text-forestaGold font-bold uppercase tracking-widest">Forestadent Ecuador</p>
+        <img src="/logo-forestadent-fondo-negro.png" alt="Forestadent" class="h-9 w-auto object-contain flex-shrink-0" onerror="this.style.display='none'">
+        <div class="truncate border-l border-white/15 pl-3">
+            <p class="text-xs font-extrabold uppercase tracking-[0.14em] leading-tight truncate text-white">Forestadent</p>
+            <p class="text-[10px] text-forestaGold font-bold uppercase tracking-widest">Torre de Control</p>
         </div>
     </div>
     <div class="flex items-center gap-2 flex-shrink-0">
@@ -84,17 +82,21 @@ const menuNavegacion = `
 
 <!-- Barra Lateral Fija (Sidebar) -->
 <aside id="sidebarTorre" class="fixed top-0 left-0 h-screen w-64 bg-forestaDark text-white border-r border-white/10 z-50 flex flex-col justify-between transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out shadow-2xl hide-on-print">
-    <!-- Cabecera de Marca (Logo optimizado con recorte de márgenes vacíos) -->
+    <!-- Cabecera de Marca (Integrada sobre fondo oscuro) -->
     <div class="p-4 border-b border-white/10">
-        <div class="bg-white rounded-xl h-20 w-full flex items-center justify-center overflow-hidden shadow-sm mb-3 px-1">
-            <img src="/logo-vector-forestadent.webp" alt="Forestadent Ecuador" class="w-full h-full object-contain scale-[1.35]" onerror="this.style.display='none'">
-        </div>
-        <div class="flex items-center justify-between px-1">
-            <div>
-                <p class="text-xs font-extrabold uppercase tracking-wider text-white">Torre de Control</p>
-                <p class="text-[10px] font-bold uppercase tracking-widest text-forestaGold mt-0.5">Forestadent B2B Ecuador</p>
+        <div class="flex items-center justify-between gap-2 px-1 py-2 mb-2.5 rounded-xl bg-white/[0.04] border border-white/10">
+            <div class="flex items-center gap-3 min-w-0 pl-1.5">
+                <img src="/logo-forestadent-fondo-negro.png" alt="Forestadent Ecuador" class="h-10 w-auto object-contain flex-shrink-0" onerror="this.style.display='none'">
+                <div class="min-w-0">
+                    <p class="text-sm font-extrabold tracking-[0.15em] text-white leading-none truncate">FORESTADENT</p>
+                    <p class="text-[9px] font-bold uppercase tracking-[0.18em] text-forestaGold mt-1 truncate">German Precision</p>
+                </div>
             </div>
-            <button type="button" onclick="toggleSidebarMovil()" class="lg:hidden text-slate-400 hover:text-white p-1 text-base" aria-label="Cerrar menú">✕</button>
+            <button type="button" onclick="toggleSidebarMovil()" class="lg:hidden text-slate-400 hover:text-white p-1 text-base flex-shrink-0" aria-label="Cerrar menú">✕</button>
+        </div>
+        <div class="px-1">
+            <p class="text-[11px] font-extrabold uppercase tracking-wider text-slate-200">Torre de Control</p>
+            <p class="text-[10px] font-bold uppercase tracking-widest text-forestaGold mt-0.5">Forestadent B2B Ecuador</p>
         </div>
     </div>
 

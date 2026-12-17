@@ -355,7 +355,13 @@ router.get('/proforma/:id', async (req, res) => {
         </head><body class="bg-slate-100 p-6 md:p-10">
             <div id="pdf" class="bg-white p-8 md:p-12 rounded-2xl max-w-3xl mx-auto border-t-8 border-forestaGold shadow-lg">
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-slate-200 pb-6">
-                    <img src="/logo-vector-forestadent.webp" class="h-14 object-contain" onerror="this.style.display='none'">
+                    <div class="flex items-center gap-3.5">
+                        <img src="/logo-forestadent-fondo-blanco.png" alt="Forestadent Ecuador" class="h-14 w-auto object-contain flex-shrink-0" onerror="this.style.display='none'">
+                        <div class="border-l border-slate-200 pl-3.5">
+                            <p class="text-lg font-extrabold tracking-[0.16em] text-slate-900 leading-none">FORESTADENT</p>
+                            <p class="text-[10px] font-bold uppercase tracking-[0.2em] text-forestaGold mt-1">German Precision · Ecuador</p>
+                        </div>
+                    </div>
                     <div class="sm:text-right">
                         <h1 class="text-2xl font-extrabold uppercase text-slate-900">Proforma Oficial</h1>
                         <p class="text-sm font-extrabold text-forestaGold font-mono">DOC-${n}</p>

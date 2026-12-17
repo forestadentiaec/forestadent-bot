@@ -42,10 +42,14 @@
             <div class="flex justify-between h-20 items-center">
                 <!-- Logo Oficial Forestadent -->
                 <div class="flex items-center space-x-3">
-                    <a href="#inicio" class="flex items-center">
-                        <img src="/logo-vector-forestadent.webp" alt="Forestadent Ecuador" class="h-10 sm:h-11 w-auto object-contain">
+                    <a href="#inicio" class="flex items-center gap-3">
+                        <img src="/logo-forestadent-fondo-negro.png" alt="Forestadent Ecuador" class="h-10 sm:h-11 w-auto object-contain flex-shrink-0">
+                        <div class="leading-none">
+                            <span class="block text-sm sm:text-base font-extrabold tracking-[0.18em] text-white">FORESTADENT</span>
+                            <span class="block text-[9px] font-bold tracking-[0.2em] text-gold uppercase mt-1">German Precision</span>
+                        </div>
                     </a>
-                    <span class="hidden sm:inline-block text-[11px] font-semibold text-gray-300 border-l border-gray-600 pl-3 uppercase tracking-widest">
+                    <span class="hidden md:inline-block text-[11px] font-semibold text-gray-300 border-l border-gray-600 pl-3 uppercase tracking-widest">
                         Ecuador · Oficial B2B
                     </span>
                 </div>
@@ -502,9 +506,9 @@
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex flex-col md:flex-row justify-between items-center gap-6 pb-8 border-b border-white/10">
                 <div class="flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
-                    <img src="/logo-vector-forestadent.webp" alt="Forestadent Ecuador" class="h-9 w-auto object-contain">
+                    <img src="/logo-forestadent-fondo-negro.png" alt="Forestadent Ecuador" class="h-10 w-auto object-contain flex-shrink-0">
                     <div class="sm:border-l sm:border-gray-700 sm:pl-4">
-                        <p class="text-sm font-bold text-white uppercase tracking-wider">Forestadent Ecuador</p>
+                        <p class="text-sm font-bold text-white uppercase tracking-[0.14em]">Forestadent Ecuador</p>
                         <p class="text-xs text-gray-400">Distribución y Representación Autorizada · Quito, Ecuador</p>
                     </div>
                 </div>
@@ -588,7 +592,7 @@
                 <!-- Mensajes -->
                 <div id="chatMensajes" class="flex-1 p-4 overflow-y-auto space-y-3 chat-scroll text-sm"></div>
 
-                <!-- Botón Inteligente de Cierre a WhatsApp (se muestra cuando corresponda o si hay número configurado) -->
+                <!-- Botón Inteligente de Cierre a WhatsApp -->
                 <div id="contenedorCierreWhatsapp" class="hidden px-4 py-2 bg-emerald-50 border-t border-emerald-100 flex items-center justify-between gap-2">
                     <span class="text-[11px] font-semibold text-emerald-800">¿Listo para coordinar con un asesor?</span>
                     <a id="enlaceCierreWhatsapp" href="#" target="_blank" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg inline-flex items-center space-x-1.5 flex-shrink-0 transition">
@@ -626,7 +630,7 @@
             </div>
         </div>
 
-        <!-- Botón Burbuja Flotante (Reemplaza el WhatsApp genérico) -->
+        <!-- Botón Burbuja Flotante -->
         <button
             type="button"
             id="btnBurbujaChat"
@@ -731,7 +735,6 @@
             let mensajePendiente = '';
             let enviando = false;
 
-            // Recuperar lead de la sesión del navegador si ya se registró
             try {
                 const guardado = sessionStorage.getItem('foresta_lead_web');
                 if (guardado) {
@@ -818,7 +821,6 @@
                 agregarBurbuja('usuario', texto);
                 historialChat.push({ rol: 'usuario', texto });
 
-                // Indicador de escritura
                 const typingId = 'typing-' + Date.now();
                 const typingWrap = document.createElement('div');
                 typingWrap.id = typingId;
@@ -862,7 +864,6 @@
                 }
             }
 
-            // Registro inicial del Lead
             formRegistro.addEventListener('submit', async (e) => {
                 e.preventDefault();
                 errorRegistro.classList.add('hidden');
@@ -905,7 +906,6 @@
                 }
             });
 
-            // Envío de mensajes en chat activo
             formMensaje.addEventListener('submit', (e) => {
                 e.preventDefault();
                 const texto = inputMensaje.value.trim();
@@ -914,7 +914,6 @@
                 enviarMensajeAlServidor(texto);
             });
 
-            // Botones de apertura del chat en toda la Landing
             btnBurbuja.addEventListener('click', () => {
                 if (chatVentana.classList.contains('hidden')) abrirChat();
                 else cerrarChat();
@@ -926,7 +925,6 @@
                 if (el) el.addEventListener('click', () => abrirChat());
             });
 
-            // Botones de "Cotizar con Asistente IA" en cada tarjeta de producto
             document.querySelectorAll('.btn-cotizar-producto').forEach(btn => {
                 btn.addEventListener('click', () => {
                     const nombreProd = btn.dataset.productoNombre || 'este producto';
@@ -935,7 +933,6 @@
                 });
             });
 
-            // Botones de líneas clínicas y posgrados
             document.querySelectorAll('.btn-consultar-linea').forEach(btn => {
                 btn.addEventListener('click', () => {
                     const tema = btn.dataset.tema || 'catálogo Forestadent';
@@ -943,7 +940,6 @@
                 });
             });
 
-            // Botón de producto no encontrado en búsqueda
             const btnNoEncontrado = document.getElementById('btnConsultarNoEncontrado');
             if (btnNoEncontrado) {
                 btnNoEncontrado.addEventListener('click', () => {
@@ -952,7 +948,6 @@
                 });
             }
 
-            // Botón Solicitar Panel IA para consultorio/clínica
             const btnPanelIA = document.getElementById('btnSolicitarPanelIA');
             if (btnPanelIA) {
                 btnPanelIA.addEventListener('click', () => {
@@ -960,7 +955,6 @@
                 });
             }
 
-            // Chips rápidos dentro del chat
             document.querySelectorAll('.chip-chat').forEach(chip => {
                 chip.addEventListener('click', () => {
                     const msg = chip.dataset.msg;
